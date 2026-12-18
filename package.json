@@ -1,0 +1,20 @@
+{
+  "name": "instasim",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser-based 2D physics simulator that exports 9:16 videos for Instagram Reels",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "mediabunny": "^1.66.8"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

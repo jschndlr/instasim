@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InstaSim</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔴</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <main id="stage">
+        <div id="canvas-wrap"><canvas id="view" width="1080" height="1920"></canvas></div>
+        <div id="transport">
+          <button id="play" title="Play / pause (space)">▶</button>
+          <button id="restart" title="Restart (R)">↺</button>
+          <div id="progress"><div id="progress-bar"></div></div>
+          <span id="clock">0.0s</span>
+          <label class="inline"><input type="checkbox" id="loop" checked /> loop</label>
+          <button id="mute" title="Mute preview sound">🔊</button>
+        </div>
+      </main>
+      <aside id="panel">
+        <header>
+          <h1>InstaSim</h1>
+          <div class="preset-bar">
+            <select id="preset-select"></select>
+            <button id="preset-save" title="Save changes to this preset">Save</button>
+            <button id="preset-saveas" title="Save as a new preset">Save as…</button>
+            <button id="preset-delete" title="Delete this preset">Delete</button>
+          </div>
+          <div class="preset-bar">
+            <button id="randomize" class="accent" title="Reroll unlocked settings">🎲 Randomize</button>
+            <button id="new-seed" title="Same settings, different random start">New seed</button>
+            <button id="export" class="primary">Export MP4</button>
+          </div>
+          <div class="preset-bar small">
+            <button id="json-export">Download JSON</button>
+            <button id="json-import">Import JSON</button>
+            <input type="file" id="json-file" accept=".json,application/json" hidden />
+          </div>
+          <div id="export-status" hidden>
+            <div id="export-label">Exporting…</div>
+            <div class="bar"><div id="export-bar"></div></div>
+            <button id="export-cancel">Cancel</button>
+          </div>
+        </header>
+        <div id="sections"></div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

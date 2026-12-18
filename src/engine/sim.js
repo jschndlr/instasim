@@ -1,0 +1,191 @@
+import { createRng } from './rng.js';
+import { hexToHsl } from './color.js';
+
+export const WIDTH = 1080;
+export const HEIGHT = 1920;
+export const FPS = 60;
+
+// A deterministic simulation: the same config and seed always plays out the same way,
+// so the live preview and the exported video match.
+export class Sim {
+  constructor(config, boundaries, rules) {
+    this.config = config;
+    this.width = WIDTH;
+    this.height = HEIGHT;
+    this.rng = createRng(config.seed);
+    this.time = 0;
+    this.balls = [];
+    this.events = [];
+    this.nextId = 0;
+    this.stats = { balls: 0, escapes: 0, bounces: 0 };
+
+    const bDef = boundaries[config.boundary.type];
+    this.boundary = bDef.create(config.boundary, this);
+    this.rules = config.rules
+      .filter((r) => r.enabled !== false)
+      .map((r) => rules[r.type].create(r, this));
+
+    const b = config.balls;
+    for (let i = 0; i < b.count; i++) {
+      this.spawnBall({ at: b.spawn === 'center' ? 'center' : 'random', silent: true });
+    }
+  }
+
+  emit(event) {
+    this.events.push({ ...event, time: this.time });
+  }
+
+  // Take the events since the last call (used for sound and effects).
+  drainEvents() {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  spawnBall(opts = {}) {
+    const { balls: b, world } = this.config;
+    if (this.balls.filter((x) => !x.escaped).length >= world.maxBalls) return null;
+    const rng = this.rng;
+    const c = this.boundary.center;
+    const r = opts.r ?? b.radius;
+    let x = opts.x, y = opts.y;
+    if (x === undefined) {
+      if (opts.at === 'random') {
+        const maxD = Math.max(0, this.boundary.innerRadius - r) * 0.8;
+        const d = Math.sqrt(rng.next()) * maxD, a = rng.angle();
+        x = c.x + Math.cos(a) * d;
+        y = c.y + Math.sin(a) * d;
+      } else {
+        x = c.x + rng.range(-2, 2);
+        y = c.y + rng.range(-2, 2);
+      }
+    }
+    let vx = opts.vx, vy = opts.vy;
+    if (vx === undefined) {
+      const a = rng.angle();
+      const s = b.speed * rng.range(0.85, 1.15);
+      vx = Math.cos(a) * s;
+      vy = Math.sin(a) * s;
+    }
+    const id = this.nextId++;
+    let hue, sat, light;
+    if (opts.hue !== undefined) {
+      hue = opts.hue; sat = 90; light = 62;
+    } else if (b.colorMode === 'single') {
+      ({ h: hue, s: sat, l: light } = hexToHsl(b.color));
+    } else {
+      hue = (id * 47 + rng.range(0, 20)) % 360; sat = 90; light = 62;
+    }
+    const ball = { id, x, y, vx, vy, r, hue, sat, light, bounces: 0, escaped: false, age: 0 };
+    this.balls.push(ball);
+    if (!opts.silent) this.emit({ type: 'spawn', ball });
+    return ball;
+  }
+
+  step(dt) {
+    const { world } = this.config;
+    const n = world.substeps;
+    const h = dt / n;
+    for (let s = 0; s < n; s++) this.substep(h);
+    for (const rule of this.rules) rule.onStep?.(dt);
+    this.time += dt;
+
+    // Remove escaped balls that have left the screen.
+    const pad = 300;
+    this.balls = this.balls.filter(
+      (b) => !(b.escaped && (b.x < -pad || b.x > this.width + pad || b.y < -pad || b.y > this.height + pad)),
+    );
+    this.stats.balls = this.balls.filter((b) => !b.escaped).length;
+  }
+
+  substep(h) {
+    const { world } = this.config;
+    this.boundary.update(h, this.time);
+    const dragK = Math.max(0, 1 - world.drag * h);
+
+    for (const ball of this.balls) {
+      ball.vy += world.gravity * h;
+      ball.vx *= dragK;
+      ball.vy *= dragK;
+      const sp = Math.hypot(ball.vx, ball.vy);
+      if (sp > world.maxSpeed) {
+        ball.vx *= world.maxSpeed / sp;
+        ball.vy *= world.maxSpeed / sp;
+      }
+      ball.x += ball.vx * h;
+      ball.y += ball.vy * h;
+      ball.age += h;
+    }
+
+    if (world.ballCollisions) this.collideBalls(world.restitution);
+
+    // Copy, because rules may spawn balls while we loop.
+    for (const ball of this.balls.slice()) {
+      if (ball.escaped) continue;
+      if (this.boundary.collide(ball, world.restitution)) {
+        ball.bounces++;
+        this.stats.bounces++;
+        this.emit({ type: 'bounce', ball });
+        for (const rule of this.rules) rule.onBounce?.(ball);
+      }
+      if (this.boundary.isEscaped(ball)) {
+        ball.escaped = true;
+        this.stats.escapes++;
+        this.emit({ type: 'escape', ball });
+        for (const rule of this.rules) rule.onEscape?.(ball);
+      }
+    }
+  }
+
+  // Ball-to-ball collisions using a grid so hundreds of balls stay fast.
+  collideBalls(restitution) {
+    const live = this.balls.filter((b) => !b.escaped);
+    if (live.length < 2) return;
+    let maxR = 0;
+    for (const b of live) maxR = Math.max(maxR, b.r);
+    const cell = maxR * 2;
+    const grid = new Map();
+    for (const b of live) {
+      const key = Math.floor(b.x / cell) * 73856093 ^ Math.floor(b.y / cell) * 19349663;
+      let list = grid.get(key);
+      if (!list) grid.set(key, (list = []));
+      list.push(b);
+    }
+    for (const a of live) {
+      const gx = Math.floor(a.x / cell), gy = Math.floor(a.y / cell);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const list = grid.get((gx + ox) * 73856093 ^ (gy + oy) * 19349663);
+          if (!list) continue;
+          for (const b of list) {
+            if (b.id <= a.id) continue;
+            this.resolvePair(a, b, restitution);
+          }
+        }
+      }
+    }
+  }
+
+  resolvePair(a, b, restitution) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy);
+    const min = a.r + b.r;
+    if (dist >= min || dist === 0) return;
+    const nx = dx / dist, ny = dy / dist;
+    const ma = a.r * a.r, mb = b.r * b.r;
+    const overlap = min - dist;
+    a.x -= nx * overlap * (mb / (ma + mb));
+    a.y -= ny * overlap * (mb / (ma + mb));
+    b.x += nx * overlap * (ma / (ma + mb));
+    b.y += ny * overlap * (ma / (ma + mb));
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rv > 0) return;
+    const j = (-(1 + restitution) * rv) / (1 / ma + 1 / mb);
+    a.vx -= (j / ma) * nx;
+    a.vy -= (j / ma) * ny;
+    b.vx += (j / mb) * nx;
+    b.vy += (j / mb) * ny;
+    this.emit({ type: 'hit', ball: a, other: b });
+    for (const rule of this.rules) rule.onHit?.(a, b);
+  }
+}

@@ -8,7 +8,6 @@ export const sections = {
       restitution: { type: 'number', label: 'Bounciness', min: 0.5, max: 1.1, step: 0.01, randomMin: 0.95, randomMax: 1.02, default: 1 },
       drag: { type: 'number', label: 'Air drag', min: 0, max: 2, step: 0.01, randomMax: 0.2, default: 0 },
       maxSpeed: { type: 'number', label: 'Max speed', min: 200, max: 6000, step: 50, noRandom: true, default: 3000 },
-      ballCollisions: { type: 'bool', label: 'Balls collide with each other', noRandom: true, default: false },
       maxBalls: { type: 'number', label: 'Max balls', min: 1, max: 1500, step: 1, noRandom: true, default: 600 },
       substeps: { type: 'number', label: 'Physics substeps', min: 1, max: 16, step: 1, noRandom: true, default: 6 },
     },
@@ -22,6 +21,11 @@ export const sections = {
       spawn: { type: 'select', label: 'Start at', options: ['center', 'random inside'], default: 'center' },
       colorMode: { type: 'select', label: 'Coloring', options: ['rainbow', 'single'], default: 'rainbow' },
       color: { type: 'color', label: 'Ball color', default: '#ff3d7f' },
+      contact: {
+        type: 'select', label: 'When balls touch',
+        options: ['pass through', 'bounce', 'merge', 'pop both', 'pop smaller'], default: 'pass through',
+      },
+      contactGrace: { type: 'number', label: 'New-ball grace (s)', min: 0, max: 3, step: 0.1, noRandom: true, default: 0.5 },
       outline: { type: 'number', label: 'Outline width', min: 0, max: 12, step: 1, noRandom: true, default: 0 },
       outlineColor: { type: 'color', label: 'Outline color', noRandom: true, default: '#ffffff' },
     },
@@ -46,6 +50,7 @@ export const sections = {
       scale: { type: 'select', label: 'Scale', options: ['major pentatonic', 'minor pentatonic', 'major', 'minor', 'chromatic'], default: 'major pentatonic' },
       root: { type: 'select', label: 'Key', options: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], default: 'C' },
       notes: { type: 'text', label: 'Custom notes (e.g. E5 D5 C5 D5 E5 E5 E5)', default: 'E5 D5 C5 D5 E5 E5 E5 D5 D5 D5 E5 G5 G5' },
+      contactSound: { type: 'select', label: 'Ball-touch sound', options: ['note', 'pop', 'chime', 'off'], default: 'note' },
       escapeSound: { type: 'select', label: 'Escape sound', options: ['chime', 'pop', 'off'], default: 'chime' },
       volume: { type: 'number', label: 'Volume', min: 0, max: 1, step: 0.01, noRandom: true, default: 0.6 },
       maxNotesPerFrame: { type: 'number', label: 'Max notes per frame', min: 1, max: 16, step: 1, noRandom: true, default: 4 },
@@ -67,6 +72,9 @@ export function normalizeConfig(cfg, boundaries, rules) {
   for (const [key, sec] of Object.entries(sections)) {
     out[key] = { ...defaultsFor(sec.params), ...(cfg[key] ?? {}) };
   }
+  // Older configs had a single on/off switch for ball collisions.
+  if (cfg.world?.ballCollisions && !cfg.balls?.contact) out.balls.contact = 'bounce';
+  delete out.world.ballCollisions;
   const bType = boundaries[cfg.boundary?.type] ? cfg.boundary.type : 'ringGap';
   out.boundary = { type: bType, ...defaultsFor(boundaries[bType].params), ...(cfg.boundary ?? {}), type: bType };
   out.rules = (cfg.rules ?? [])

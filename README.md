@@ -49,6 +49,8 @@ That opens the editor in your browser. Use a recent Chrome, Edge or Safari (expo
 | Gap changes on escape | The boundary's gap widens or narrows each escape. |
 | Spawn on a timer | Drops in a new ball every few seconds. |
 
+**When balls touch** (Balls section): pass through, bounce off each other, merge (the bigger one absorbs the smaller and keeps the combined size), pop both, or pop the smaller one. New balls get a short grace period so balls spawned on top of each other don't instantly merge or pop.
+
 **Sound**: each bounce plays a note, either walking a scale, following your own note list
 (e.g. `E5 D5 C5 D5 E5 E5 E5`), pitched by ball size, or random. Escapes play a chime or pop.
 

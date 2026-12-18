@@ -13,6 +13,14 @@ export function createArc({ cx, cy, radius, thickness, gapCenter, gapSpan, omega
       return this.baseGapCenter + this.rotation - this.gapSpan / 2;
     },
 
+    // Is the ball lined up with the opening? `slack` widens the check by the ball's size.
+    inGap(ball, slack = true) {
+      if (this.gapSpan <= 0) return false;
+      const angle = Math.atan2(ball.y - this.cy, ball.x - this.cx);
+      const extra = slack ? Math.asin(Math.min(1, ball.r / this.radius)) : 0;
+      return angleInArc(angle, this.gapStart - extra, this.gapSpan + 2 * extra);
+    },
+
     update(dt) {
       this.rotation += this.omega * dt;
     },

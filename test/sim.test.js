@@ -50,3 +50,38 @@ test('closed ring never leaks', () => {
   const { events } = run({ ...builtinPresets[0], boundary: { type: 'ringGap', gapSize: 0, spin: 120 }, balls: { count: 30, speed: 2000 } }, 20);
   assert.equal(events.filter((e) => e.type === 'escape').length, 0);
 });
+
+const crowd = (contact) => ({
+  seed: 4,
+  world: { gravity: 0 },
+  balls: { count: 40, radius: 30, speed: 900, spawn: 'random inside', contact, contactGrace: 0 },
+  boundary: { type: 'ringGap', gapSize: 0, spin: 0 },
+});
+
+test('merge combines balls and keeps their total area', () => {
+  const { sim, events } = run(crowd('merge'), 10);
+  const merges = events.filter((e) => e.type === 'merge').length;
+  assert.ok(merges > 0, 'some balls merged');
+  assert.equal(sim.balls.length, 40 - merges);
+  const area = sim.balls.reduce((s, b) => s + b.r * b.r, 0);
+  assert.ok(Math.abs(area - 40 * 30 * 30) < 1, 'total area is kept');
+});
+
+test('pop both removes two balls per contact', () => {
+  const { sim, events } = run(crowd('pop both'), 10);
+  const pops = events.filter((e) => e.type === 'pop').length;
+  assert.ok(pops > 0);
+  assert.equal(sim.balls.length, 40 - 2 * pops);
+});
+
+test('pass through never touches', () => {
+  const { events } = run(crowd('pass through'), 5);
+  assert.equal(events.filter((e) => ['hit', 'merge', 'pop'].includes(e.type)).length, 0);
+});
+
+test('nested rings break when a big ball gets through the gap', () => {
+  const raw = structuredClone(builtinPresets.find((p) => p.name === 'Ring breaker'));
+  raw.balls.radius = 22; // bigger than the space between rings
+  const { events } = run(raw, 40);
+  assert.ok(events.filter((e) => e.type === 'ringBreak').length >= 5);
+});

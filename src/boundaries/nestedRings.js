@@ -54,8 +54,9 @@ export default {
         const d = Math.hypot(ball.x - cx, ball.y - cy);
         for (const r of rings) {
           if (!r.alive) continue;
-          if (p.breakOnPass && d - ball.r > r.radius + r.thickness / 2) {
-            // The ball made it past this ring.
+          // The ball made it past this ring once its center is outside the wall, lined up with the
+          // gap. (Waiting for the whole ball to clear the ring fails when the next ring is too close.)
+          if (p.breakOnPass && d > r.radius + r.thickness / 2 && r.inGap(ball)) {
             r.alive = false;
             sim.emit({ type: 'ringBreak', ball, ring: r });
             continue;

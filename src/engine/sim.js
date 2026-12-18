@@ -93,7 +93,7 @@ export class Sim {
     // Remove escaped balls that have left the screen.
     const pad = 300;
     this.balls = this.balls.filter(
-      (b) => !(b.escaped && (b.x < -pad || b.x > this.width + pad || b.y < -pad || b.y > this.height + pad)),
+      (b) => !b.dead && !(b.escaped && (b.x < -pad || b.x > this.width + pad || b.y < -pad || b.y > this.height + pad)),
     );
     this.stats.balls = this.balls.filter((b) => !b.escaped).length;
   }
@@ -117,7 +117,10 @@ export class Sim {
       ball.age += h;
     }
 
-    if (world.ballCollisions) this.collideBalls(world.restitution);
+    if (this.config.balls.contact !== 'pass through') {
+      this.collideBalls(world.restitution);
+      if (this.balls.some((b) => b.dead)) this.balls = this.balls.filter((b) => !b.dead);
+    }
 
     // Copy, because rules may spawn balls while we loop.
     for (const ball of this.balls.slice()) {
@@ -158,7 +161,7 @@ export class Sim {
           const list = grid.get((gx + ox) * 73856093 ^ (gy + oy) * 19349663);
           if (!list) continue;
           for (const b of list) {
-            if (b.id <= a.id) continue;
+            if (b.id <= a.id || a.dead || b.dead) continue;
             this.resolvePair(a, b, restitution);
           }
         }
@@ -171,6 +174,30 @@ export class Sim {
     const dist = Math.hypot(dx, dy);
     const min = a.r + b.r;
     if (dist >= min || dist === 0) return;
+
+    const { contact, contactGrace } = this.config.balls;
+    if (contact !== 'bounce') {
+      // Freshly spawned balls start on top of each other; give them a moment to spread out.
+      if (a.age < contactGrace || b.age < contactGrace) return;
+      const [big, small] = a.r >= b.r ? [a, b] : [b, a];
+      if (contact === 'merge') {
+        const ma = big.r * big.r, mb = small.r * small.r;
+        big.vx = (big.vx * ma + small.vx * mb) / (ma + mb);
+        big.vy = (big.vy * ma + small.vy * mb) / (ma + mb);
+        big.r = Math.sqrt(ma + mb);
+        small.dead = true;
+        this.emit({ type: 'merge', ball: big, other: small });
+      } else if (contact === 'pop both') {
+        a.dead = b.dead = true;
+        this.emit({ type: 'pop', ball: a, other: b });
+      } else if (contact === 'pop smaller') {
+        small.dead = true;
+        this.emit({ type: 'pop', ball: small, other: big });
+      }
+      for (const rule of this.rules) rule.onHit?.(a, b);
+      return;
+    }
+
     const nx = dx / dist, ny = dy / dist;
     const ma = a.r * a.r, mb = b.r * b.r;
     const overlap = min - dist;

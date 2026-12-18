@@ -15,10 +15,15 @@ export default {
         const r = ball.r * (p.shrink / 100);
         const speed = Math.hypot(ball.vx, ball.vy);
         const base = Math.atan2(ball.vy, ball.vx);
+        // Fan the pieces out evenly around the ball's direction (the parent becomes piece 0).
+        const spread = 0.9;
+        const angleOf = (k) => base + (k - (p.pieces - 1) / 2) * spread;
         ball.r = r;
-        for (let i = 1; i < p.pieces; i++) {
-          const a = base + ((i / p.pieces) - 0.5) * 1.2;
-          sim.spawnBall({ x: ball.x, y: ball.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, hue: ball.hue });
+        ball.vx = Math.cos(angleOf(0)) * speed;
+        ball.vy = Math.sin(angleOf(0)) * speed;
+        for (let k = 1; k < p.pieces; k++) {
+          const a = angleOf(k);
+          sim.spawnBall({ x: ball.x, y: ball.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, hue: ball.hue + k * 30 });
         }
         sim.emit({ type: 'split', ball });
       },

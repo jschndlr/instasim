@@ -7,6 +7,9 @@ export const events = {
   touch: { label: 'Balls touch' },
   object: { label: 'Ball hits an object' },
   win: { label: 'A ball wins' },
+  damage: { label: 'Ball takes damage' },
+  ko: { label: 'Ball’s health runs out' },
+  lastBall: { label: 'Only one ball left' },
   ringBreak: { label: 'A ring breaks' },
   spawn: { label: 'A ball spawns' },
   start: { label: 'Video starts' },
@@ -16,7 +19,7 @@ export const events = {
 };
 
 // Settings every rule has. showIf hides ones that don't apply to the chosen event.
-const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'object', 'win', 'ringBreak', 'spawn'];
+const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'object', 'win', 'damage', 'ko', 'ringBreak', 'spawn'];
 export const triggerParams = {
   object: { type: 'select', label: 'Which object', options: ['any'], noRandom: true, default: 'any', showIf: (r) => r.when === 'object' },
   interval: { type: 'number', label: 'Every (seconds)', min: 0.1, max: 30, step: 0.1, default: 1, showIf: (r) => r.when === 'timer' },
@@ -44,6 +47,10 @@ export const conditionKinds = {
   corners: { label: 'Ball’s corner hits', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.corners },
   age: { label: 'Ball age (seconds)', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.age },
   name: { label: 'Ball name', ops: ['is', 'is not'], value: 'text', get: (c) => c.ball?.name },
+  health: { label: 'Ball health', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.hp },
+  healthPct: { label: 'Ball health (%)', ops: NUM_OPS, value: 'number', get: (c) => c.ball && (100 * c.ball.hp) / c.ball.maxHp },
+  armor: { label: 'Ball armor', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.armor },
+  damage: { label: 'Ball damage', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.damage },
   isWinner: { label: 'Ball is the winner', ops: ['yes', 'no'], value: null },
   hasWinner: { label: 'Someone has won', ops: ['yes', 'no'], value: null },
   ballCount: { label: 'Number of balls', ops: NUM_OPS, value: 'number', get: (c) => c.sim.stats.balls },
@@ -132,9 +139,11 @@ export function createTrigger(cfg, sim, actionDefs) {
       const n = (counts.get(key) ?? 0) + 1;
       counts.set(key, n);
       if (n % Math.max(1, cfg.every) !== 0) return;
-      const pairs = event.other
+      // Touches run once for each ball. Other events with a second ball (like damage, where it's the
+      // attacker) run once, with that ball as "the other ball".
+      const pairs = event.type === 'touch'
         ? [{ ball: event.ball, other: event.other }, { ball: event.other, other: event.ball }]
-        : [{ ball: event.ball, other: null }];
+        : [{ ball: event.ball, other: event.other ?? null }];
       attempt(event, pairs);
     },
     // Called once per frame with the frame's length in video seconds.

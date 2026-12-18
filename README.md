@@ -70,6 +70,13 @@ the same size bounce off each other instead of one popping.
 Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}`, `{time}`, `{name}`, `{leader}` and `{winner}`. In messages and end
 screens they show the value at the moment the event happened.
 
+**Health, armor, damage**: every ball has health, armor and damage (defaults in the Balls section; each racer
+can override its size, speed, health, armor and damage, leave a box blank to use the default).
+*Damage* takes away the other ball's damage stat (or a fixed amount) minus armor; *Heal* adds health back;
+*Change stat* is for power-ups. Events: *Ball takes damage*, *Ball's health runs out* (with the attacker as
+"the other ball") and *Only one ball left*. Conditions can check health, health %, armor and damage.
+Turn on health bars and floating damage numbers under Look. `{hp}` shows the ball's health. See ★ Battle royale.
+
 **Winners**: the *Declare winner* action makes a ball the winner (only the first one counts, unless you turn
 that off) and fires *A ball wins*. Put what a win does in a *When a ball wins* rule: explode *all other balls*,
 flash, show an end screen with `{winner} WINS!`, anything. `{winner}` works in any text, and conditions can check

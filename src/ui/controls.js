@@ -194,6 +194,26 @@ function racersControl(def, value, onChange) {
     });
     row.append(color, name, rm);
     box.append(row);
+
+    // Per-racer overrides. Leave blank to use the Balls section's value.
+    const stats = document.createElement('div');
+    stats.className = 'racer-stats';
+    for (const [key, label] of [['radius', 'Size'], ['speed', 'Speed'], ['health', 'HP'], ['armor', 'Armor'], ['damage', 'Dmg']]) {
+      const cell = document.createElement('label');
+      cell.textContent = label;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.placeholder = 'auto';
+      input.value = racer[key] ?? '';
+      input.addEventListener('change', () => {
+        if (input.value === '') delete racer[key];
+        else racer[key] = Number(input.value);
+        emit();
+      });
+      cell.append(input);
+      stats.append(cell);
+    }
+    box.append(stats);
   });
 
   const add = document.createElement('button');
@@ -211,7 +231,7 @@ function racersControl(def, value, onChange) {
   if (list.length) {
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Racers replace "Starting balls". Use {name} in a message or end screen, e.g. "{name} WINS!"';
+    hint.textContent = 'Racers replace "Starting balls". Blank stats use the defaults below. Use {name} or {winner} in text, e.g. "{winner} WINS!"';
     box.append(hint);
   }
   return box;

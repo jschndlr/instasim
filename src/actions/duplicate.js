@@ -19,6 +19,7 @@ export default {
       sim.spawnBall({
         x: ball.x, y: ball.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
         r: ball.r * (p.size / 100), hue: ball.hue, sat: ball.sat, light: ball.light, name: ball.name,
+        stats: { hp: ball.hp, maxHp: ball.maxHp, armor: ball.armor, damage: ball.damage },
       });
     }
   },

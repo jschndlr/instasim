@@ -20,7 +20,8 @@ export default {
     ball.vy = Math.sin(angleOf(0)) * speed;
     for (let k = 1; k < p.pieces; k++) {
       const a = angleOf(k);
-      sim.spawnBall({ x: ball.x, y: ball.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, hue: ball.hue + (ball.name ? 0 : k * 30), sat: ball.sat, light: ball.light, name: ball.name });
+      sim.spawnBall({ x: ball.x, y: ball.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r, hue: ball.hue + (ball.name ? 0 : k * 30), sat: ball.sat, light: ball.light, name: ball.name,
+        stats: { hp: ball.hp, maxHp: ball.maxHp, armor: ball.armor, damage: ball.damage } });
     }
   },
 };

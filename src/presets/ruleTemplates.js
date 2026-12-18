@@ -56,5 +56,9 @@ export const ruleTemplates = [
     label: 'Touch → smaller ball shrinks',
     rule: { when: 'touch', conditions: [{ what: 'sizeVsOther', op: 'is smaller' }], actions: [{ type: 'grow', amount: -3, minRadius: 4 }] },
   },
+  { label: 'Touch → both take damage (armor blocks)', rule: { when: 'touch', actions: [{ type: 'damage' }] } },
+  { label: 'Health runs out → explode', rule: { when: 'ko', actions: [{ type: 'explode', particles: 40 }] } },
+  { label: 'Knockout → the attacker heals 20', rule: { when: 'ko', actions: [{ type: 'heal', target: 'the other ball', amount: 20 }] } },
+  { label: 'Only one ball left → it wins', rule: { when: 'lastBall', actions: [{ type: 'declareWinner' }] } },
   { label: 'Touch → both explode', rule: { when: 'touch', actions: [{ type: 'explode', particles: 20 }] } },
 ];

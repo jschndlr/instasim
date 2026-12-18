@@ -79,7 +79,9 @@ export class Renderer {
     ctx.drawImage(this.trail, 0, 0);
     sim.boundary.draw(ctx, v);
     for (const o of sim.objects) o.draw(ctx, v);
+    if (v.showHealth) this.drawHealth(sim);
     if (v.showNames) this.drawNames(sim);
+    this.drawFloaters(sim);
     if (sim.flash) {
       const k = 1 - (sim.time - sim.flash.at) / sim.flash.seconds;
       if (k > 0) {
@@ -97,6 +99,39 @@ export class Renderer {
 
   fill(sim, text) {
     return sim.formatText(text);
+  }
+
+  drawHealth(sim) {
+    const { ctx } = this;
+    for (const b of sim.balls) {
+      if (b.dead || b.escaped) continue;
+      const w = Math.max(60, b.r * 2), h = 12;
+      const x = b.x - w / 2, y = b.y - b.r * (b.aspect ?? 1) - h - 10;
+      const k = Math.max(0, b.hp / b.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      ctx.fillStyle = `hsl(${k * 120} 85% 50%)`; // green → yellow → red
+      ctx.fillRect(x, y, w * k, h);
+    }
+  }
+
+  drawFloaters(sim) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = font(44);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    for (const f of sim.floaters) {
+      const t = (sim.time - f.at) / 0.9;
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.fillStyle = f.heal ? '#5cff7a' : '#ff5050';
+      const y = f.y - 30 - t * 80;
+      ctx.strokeText(f.text, f.x, y);
+      ctx.fillText(f.text, f.x, y);
+    }
+    ctx.restore();
   }
 
   drawNames(sim) {

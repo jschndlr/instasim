@@ -29,8 +29,21 @@ export function collideSegment(ball, ax, ay, bx, by, thickness, restitution, wvx
   const dx = ball.x - cx, dy = ball.y - cy;
   const dist = Math.hypot(dx, dy);
   const min = ball.r + thickness / 2;
-  if (dist >= min || dist === 0) return false;
-  const nx = dx / dist, ny = dy / dist;
+  if (dist >= min) return false;
+  let nx, ny;
+  // If the ball got shoved across the wall this step (by another ball, say), push it back to the
+  // side it came from instead of letting it through.
+  const side = (x, y) => Math.sign(ex * (y - ay) - ey * (x - ax));
+  const before = ball.px !== undefined ? side(ball.px, ball.py) : 0;
+  const now = side(ball.x, ball.y);
+  if (t > 0 && t < 1 && before !== 0 && now !== before) {
+    const len = Math.sqrt(len2);
+    nx = (-ey / len) * before;
+    ny = (ex / len) * before;
+  } else if (dist > 0) {
+    nx = dx / dist;
+    ny = dy / dist;
+  } else return false;
   ball.x = cx + nx * min;
   ball.y = cy + ny * min;
   return reflect(ball, nx, ny, restitution, wvx, wvy);

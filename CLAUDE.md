@@ -7,6 +7,8 @@ Vanilla JS + Vite browser app. No framework.
 - Old configs (single-type rules, box margin) are converted in `normalizeConfig` (`src/engine/schema.js`); keep that working.
 - Rule templates for the + Add rule menu: `src/presets/ruleTemplates.js`. Object templates: `src/presets/objectTemplates.js`.
 - Rules can have conditions (`conditionKinds` in events.js). Touch events run each rule once per ball in the pair (ball/other swapped).
+- Balls have hp/maxHp/armor/damage; `sim.hurt(ball, amount, attacker)` fires `damage` and `ko`. Racers can override size, speed and stats.
+- Walls use the ball's previous position (`ball.px/py`) to decide its side, so balls shoved by other balls don't tunnel through.
 - Placed objects (lines, circles, boxes; solid or zone) are in `src/engine/objects.js`; they emit `object` events.
 - Shared settings (physics, balls, look, sound) live in `src/engine/schema.js`.
 - Built-in presets: `src/presets/builtin.js`.

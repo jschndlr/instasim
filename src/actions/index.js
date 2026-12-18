@@ -9,6 +9,9 @@ import color from './color.js';
 import split from './split.js';
 import duplicate from './duplicate.js';
 import declareWinner from './declareWinner.js';
+import damage from './damage.js';
+import heal from './heal.js';
+import changeStat from './changeStat.js';
 import explode from './explode.js';
 import removeBall from './removeBall.js';
 import gap from './gap.js';
@@ -20,7 +23,7 @@ import slowMotion from './slowMotion.js';
 import playSound from './playSound.js';
 
 export const actions = Object.fromEntries(
-  [declareWinner, spawnBalls, grow, speed, color, split, duplicate, explode, removeBall, gap, message, setText, endScreen, background, slowMotion, playSound].map(
+  [declareWinner, damage, heal, changeStat, spawnBalls, grow, speed, color, split, duplicate, explode, removeBall, gap, message, setText, endScreen, background, slowMotion, playSound].map(
     (a) => [a.id, a],
   ),
 );

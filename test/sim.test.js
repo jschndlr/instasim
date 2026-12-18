@@ -303,3 +303,44 @@ test('winner conditions and "only the first winner counts"', () => {
   const winnerBounces = events.filter((e) => e.type === 'bounce' && e.ball === sim.winner).length;
   assert.equal(events.filter((e) => e.type === 'sound').length, winnerBounces);
 });
+
+test('battle royale: damage uses the attacker’s damage minus armor, last ball standing wins', () => {
+  const preset = builtinPresets.find((p) => p.name === 'Battle royale');
+  const { sim, events } = run(preset, 45);
+  const dmg = events.filter((e) => e.type === 'damage');
+  assert.ok(dmg.length > 0);
+  for (const e of dmg.slice(0, 20)) assert.equal(e.amount, Math.max(0, e.other.damage - e.ball.armor));
+  const kos = events.filter((e) => e.type === 'ko');
+  assert.equal(kos.length, 4);
+  const win = events.find((e) => e.type === 'win');
+  assert.ok(win, 'someone won');
+  assert.equal(sim.endScreen.text, `${win.ball.name} WINS!`);
+  assert.equal(sim.balls.length, 1);
+});
+
+test('racers can override size, speed and stats', () => {
+  const cfg = {
+    seed: 1,
+    world: { gravity: 0 },
+    balls: { radius: 20, speed: 500, health: 100, armor: 0, damage: 10, racers: [{ name: 'A', color: '#ff0000', radius: 50, speed: 1000, health: 300, armor: 5, damage: 40 }, { name: 'B', color: '#00ff00' }] },
+    boundary: { type: 'box', width: 1080, height: 1920 },
+  };
+  const sim = new Sim(normalizeConfig(cfg, boundaries, actions), boundaries, actions);
+  const [a, b] = sim.balls;
+  assert.deepEqual([a.r, a.hp, a.maxHp, a.armor, a.damage], [50, 300, 300, 5, 40]);
+  assert.deepEqual([b.r, b.hp, b.armor, b.damage], [20, 100, 0, 10]);
+  assert.ok(Math.hypot(a.vx, a.vy) > 800 && Math.hypot(b.vx, b.vy) < 600);
+});
+
+test('heal never goes above max health', () => {
+  const cfg = {
+    seed: 1, world: { gravity: 0 }, balls: { count: 1, speed: 800, health: 50 },
+    boundary: { type: 'box', width: 600, height: 600 },
+    rules: [
+      { when: 'bounce', every: 2, actions: [{ type: 'damage', source: 'fixed amount', amount: 7 }] },
+      { when: 'bounce', every: 3, actions: [{ type: 'heal', amount: 20 }] },
+    ],
+  };
+  const { sim } = run(cfg, 10);
+  assert.ok(sim.balls[0].hp <= 50 && sim.balls[0].hp > 0);
+});

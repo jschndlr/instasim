@@ -97,3 +97,7 @@ input[type='color'] { width: 44px; height: 26px; padding: 0; border: 1px solid v
 .condition button { padding: 2px 0; }
 .add-condition { font-size: 12px; padding: 3px 8px; margin: 2px 0 4px; color: #9fd6ff; background: none; border-style: dashed; }
 .object { background: #1c1f2a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
+
+.racer-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: -2px 0 6px 50px; }
+.racer-stats label { display: flex; flex-direction: column; font-size: 10px; color: var(--muted); gap: 2px; }
+.racer-stats input { width: 100%; padding: 3px 4px; font-size: 12px; }

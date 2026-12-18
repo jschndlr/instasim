@@ -53,6 +53,33 @@ export const builtinPresets = [
     audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5, maxNotesPerFrame: 2 },
   },
   {
+    name: 'Battle royale',
+    seed: 20,
+    duration: 45,
+    world: { gravity: 400, restitution: 1, drag: 0, maxSpeed: 2500 },
+    balls: {
+      radius: 34, speed: 800, spawn: 'random inside', contact: 'bounce', health: 100, armor: 0, damage: 12,
+      racers: [
+        { name: 'Tank', color: '#3fd0ff', radius: 52, speed: 500, health: 180, armor: 3, damage: 8 },
+        { name: 'Speedy', color: '#5cff7a', radius: 24, speed: 1400, health: 100, armor: 2, damage: 14 },
+        { name: 'Brute', color: '#ff4040', radius: 42, speed: 700, health: 130, armor: 1, damage: 20 },
+        { name: 'Glass', color: '#b06bff', radius: 30, speed: 1000, health: 80, damage: 26 },
+        { name: 'Normie', color: '#ffd23f', health: 120, armor: 2, damage: 14 },
+      ],
+    },
+    boundary: { type: 'ringGap', radius: 400, gapSize: 0, spin: 0, thickness: 12 },
+    objects: [{ name: 'Heal zone', shape: 'circle', x: 540, y: 960, radius: 55, solid: false, color: '#5cff7a' }],
+    rules: [
+      { when: 'touch', actions: [{ type: 'damage' }] },
+      { when: 'object', object: 'Heal zone', actions: [{ type: 'heal', amount: 5 }] },
+      { when: 'ko', actions: [{ type: 'explode', particles: 60, power: 1000 }, { type: 'message', text: '{name} is out!', colorFromBall: true, position: 'top', size: 80, seconds: 1.5 }] },
+      { when: 'lastBall', actions: [{ type: 'declareWinner' }] },
+      { when: 'win', actions: [{ type: 'endScreen', text: '{winner} WINS!', subtext: '{hp} HP left', colorFromBall: true, freeze: true, endAfter: 3 }] },
+    ],
+    visuals: { title: 'Last ball standing wins', counter: '{balls} left', trail: 0.5, glow: 12, showNames: true, nameSize: 34, showHealth: true, showDamage: true },
+    audio: { bounceSound: 'off', contactSound: 'pop', escapeSound: 'chime', volume: 0.6 },
+  },
+  {
     name: 'Race to the goal',
     seed: 99,
     duration: 45,

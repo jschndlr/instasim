@@ -52,6 +52,21 @@ export const objectTemplates = [
     rule: { when: 'object', object: '{name}', actions: [{ type: 'grow', amount: -6, minRadius: 4 }] },
   },
   {
+    label: 'Heal zone',
+    object: { name: 'Heal zone', shape: 'circle', x: 540, y: 960, radius: 90, solid: false, color: '#5cff7a' },
+    rule: { when: 'object', object: '{name}', actions: [{ type: 'heal', amount: 25 }] },
+  },
+  {
+    label: 'Spikes (damage on touch)',
+    object: { name: 'Spikes', shape: 'line', x: 540, y: 1600, length: 500, thickness: 16, solid: true, color: '#ff4040' },
+    rule: { when: 'object', object: '{name}', actions: [{ type: 'damage', source: 'fixed amount', amount: 15 }] },
+  },
+  {
+    label: 'Power-up (+5 damage)',
+    object: { name: 'Power-up', shape: 'circle', x: 540, y: 700, radius: 50, solid: false, color: '#ffd23f' },
+    rule: { when: 'object', object: '{name}', actions: [{ type: 'changeStat', stat: 'damage', amount: 5 }] },
+  },
+  {
     label: 'Spinning paddle (solid)',
     object: { name: 'Paddle', shape: 'line', x: 540, y: 960, length: 420, thickness: 18, spin: 90, solid: true, color: '#ffffff' },
     rule: null,

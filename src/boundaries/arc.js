@@ -52,7 +52,11 @@ export function createArc({ cx, cy, radius, thickness, gapCenter, gapSpan, omega
       const wvx = -uy * this.radius * this.omega;
       const wvy = ux * this.radius * this.omega;
 
-      if (d < this.radius) {
+      // Which side of the wall the ball belongs on: where it was before this step, so a ball shoved
+      // across the wall (by another ball) is put back instead of slipping through.
+      const pd = ball.px !== undefined ? Math.hypot(ball.px - this.cx, ball.py - this.cy) : d;
+      const wasInside = Math.abs(pd - this.radius) < half ? d < this.radius : pd < this.radius;
+      if (wasInside) {
         // Ball is inside: push it back in.
         const target = this.radius - half - ball.r;
         ball.x = this.cx + ux * target;

@@ -22,6 +22,7 @@ export class Sim {
     this.balls = [];
     this.particles = [];
     this.messages = [];
+    this.floaters = []; // floating damage numbers
     this.events = [];
     this.nextId = 0;
     this.depth = 0;
@@ -52,7 +53,15 @@ export class Sim {
     const at = b.spawn === 'center' ? 'center' : 'random';
     if (b.racers?.length) {
       // Racers: one named, colored ball each.
-      for (const racer of b.racers) this.spawnBall({ at, silent: true, name: racer.name, color: racer.color });
+      // Each racer can override size, speed and stats; blank means "use the Balls defaults".
+      const num = (v) => (v === '' || v === null || v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v));
+      for (const racer of b.racers) {
+        this.spawnBall({
+          at, silent: true, name: racer.name, color: racer.color,
+          r: num(racer.radius), speed: num(racer.speed),
+          stats: { hp: num(racer.health), armor: num(racer.armor), damage: num(racer.damage) },
+        });
+      }
     } else {
       for (let i = 0; i < b.count; i++) this.spawnBall({ at, silent: true });
     }
@@ -105,7 +114,7 @@ export class Sim {
     let vx = opts.vx, vy = opts.vy;
     if (vx === undefined) {
       const a = rng.angle();
-      const s = b.speed * rng.range(0.85, 1.15);
+      const s = (opts.speed ?? b.speed) * rng.range(0.85, 1.15);
       vx = Math.cos(a) * s;
       vy = Math.sin(a) * s;
     }
@@ -123,7 +132,13 @@ export class Sim {
     // aspect = height / width of the ball's hitbox (only the screen box uses non-round hitboxes).
     const aspect = b.look === 'sprite' ? b.spriteAspect : 1;
     const name = opts.name ?? '';
-    const ball = { id, name, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, corners: 0, escaped: false, age: 0 };
+    // Stats: copies and pieces pass theirs on (opts.stats); everyone else starts from the Balls defaults.
+    const st = opts.stats ?? {};
+    const maxHp = st.maxHp ?? st.hp ?? b.health;
+    const ball = {
+      id, name, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, corners: 0, escaped: false, age: 0,
+      hp: st.hp ?? maxHp, maxHp, armor: st.armor ?? b.armor, damage: st.damage ?? b.damage,
+    };
     // A ball born inside an object doesn't count as hitting it (otherwise "duplicate on touch" never stops).
     ball.inObjects = new Set(this.objects.filter((o) => o.overlaps(ball)).map((o) => o.name));
     this.balls.push(ball);
@@ -150,6 +165,7 @@ export class Sim {
     return String(text ?? '')
       .replaceAll('{name}', ball?.name || (ball ? `Ball ${ball.id + 1}` : ''))
       .replaceAll('{leader}', this.leader())
+      .replaceAll('{hp}', ball ? Math.round(ball.hp) : '')
       .replaceAll('{winner}', this.winner ? this.winner.name || `Ball ${this.winner.id + 1}` : '')
       .replaceAll('{balls}', this.stats.balls)
       .replaceAll('{escapes}', this.stats.escapes)
@@ -166,6 +182,21 @@ export class Sim {
       if (!best || b.corners > best.corners || (b.corners === best.corners && b.bounces > best.bounces)) best = b;
     }
     return best?.name ?? '';
+  }
+
+  // Lower (or raise, with a negative amount) a ball's health. Fires "damage" and, at zero, "ko".
+  hurt(ball, amount, other) {
+    if (ball.dead || ball.ko) return;
+    ball.hp = Math.min(ball.maxHp, ball.hp - amount);
+    if (this.config.visuals.showDamage && amount) {
+      this.floaters.push({ x: ball.x, y: ball.y - ball.r, at: this.time, text: amount > 0 ? `-${Math.round(amount)}` : `+${Math.round(-amount)}`, heal: amount < 0 });
+    }
+    if (amount > 0) this.emit({ type: 'damage', ball, other, amount });
+    if (ball.hp <= 0) {
+      ball.hp = 0;
+      ball.ko = true;
+      this.emit({ type: 'ko', ball, other });
+    }
   }
 
   showMessage(p) {
@@ -192,7 +223,13 @@ export class Sim {
       (b) => !b.dead && !(b.escaped && (b.x < -pad || b.x > this.width + pad || b.y < -pad || b.y > this.height + pad)),
     );
     this.messages = this.messages.filter((m) => !m.seconds || this.time < m.at + m.seconds);
+    this.floaters = this.floaters.filter((f) => this.time < f.at + 0.9);
+    const before = this.stats.balls;
     this.stats.balls = this.liveBalls().length;
+    if (before > 1 && this.stats.balls === 1 && !this.lastBallFired) {
+      this.lastBallFired = true;
+      this.emit({ type: 'lastBall', ball: this.liveBalls()[0] });
+    }
   }
 
   stepParticles(dt) {
@@ -223,6 +260,9 @@ export class Sim {
         ball.vx *= world.maxSpeed / sp;
         ball.vy *= world.maxSpeed / sp;
       }
+      // Where the ball was before this step: walls use it to tell which side the ball belongs on.
+      ball.px = ball.x;
+      ball.py = ball.y;
       ball.x += ball.vx * h;
       ball.y += ball.vy * h;
       ball.age += h;

@@ -20,6 +20,9 @@ export const sections = {
     params: {
       count: { type: 'number', label: 'Starting balls', min: 1, max: 200, step: 1, randomMax: 4, default: 1, showIf: (b) => !b.racers?.length },
       racers: { type: 'racers', label: 'Racers (named balls)', default: [] },
+      health: { type: 'number', label: 'Health', min: 1, max: 1000, step: 1, noRandom: true, default: 100 },
+      armor: { type: 'number', label: 'Armor (blocks damage)', min: 0, max: 100, step: 1, noRandom: true, default: 0 },
+      damage: { type: 'number', label: 'Damage (when it hits)', min: 0, max: 200, step: 1, noRandom: true, default: 10 },
       radius: { type: 'number', label: 'Radius (half the width)', min: 2, max: 400, step: 1, randomMin: 8, randomMax: 40, default: 22 },
       speed: { type: 'number', label: 'Launch speed', min: 0, max: 3000, step: 10, randomMin: 300, randomMax: 1500, default: 700 },
       spawn: { type: 'select', label: 'Start at', options: ['center', 'random inside'], default: 'center' },
@@ -49,6 +52,8 @@ export const sections = {
       textSize: { type: 'number', label: 'Text size', min: 20, max: 140, step: 1, noRandom: true, default: 72 },
       textColor: { type: 'color', label: 'Text color', noRandom: true, default: '#ffffff' },
       showNames: { type: 'bool', label: 'Show ball names', noRandom: true, default: true },
+      showHealth: { type: 'bool', label: 'Show health bars', noRandom: true, default: false },
+      showDamage: { type: 'bool', label: 'Show damage numbers', noRandom: true, default: true },
       nameSize: { type: 'number', label: 'Name size', min: 16, max: 120, step: 1, noRandom: true, default: 48 },
     },
   },

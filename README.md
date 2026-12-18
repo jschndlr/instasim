@@ -35,7 +35,7 @@ That opens the editor in your browser. Use a recent Chrome, Edge or Safari (expo
 | Ring with gap | One spinning ring with an opening. Balls that leave through the gap "escape". |
 | Nested rings | Several rings with offset gaps, each spinning; optionally a ring breaks once a ball gets past it. |
 | Spinning polygon | Any regular polygon, with an optional gap in one side. |
-| Screen box | Walls around the screen, no exit. |
+| Screen box | Walls around the screen, no exit. Counts corner hits. |
 
 **Rules** (`src/rules/`)
 
@@ -48,6 +48,8 @@ That opens the editor in your browser. Use a recent Chrome, Edge or Safari (expo
 | Split on bounce | Every N bounces the ball splits into pieces. |
 | Gap changes on escape | The boundary's gap widens or narrows each escape. |
 | Spawn on a timer | Drops in a new ball every few seconds. |
+
+**Sprites** (Balls section): set *Draw balls as* to *sprite* to draw each ball as an image, either the built-in retro logo (an original design) or your own upload (PNG with transparency works best; it's shrunk to 512px and saved inside the preset). *Tint sprite with ball color* recolors it, so rules like *Change color on bounce* still work. The ball's radius is half the sprite's width. In the screen box the hitbox is a rectangle matching the image, so edges and corners line up; other boundaries still use a circle. The box counts corner hits for the `{corners}` counter.
 
 **When balls touch** (Balls section): pass through, bounce off each other, merge (the bigger one absorbs the smaller and keeps the combined size), pop both, or pop the smaller one. New balls get a short grace period so balls spawned on top of each other don't instantly merge or pop.
 

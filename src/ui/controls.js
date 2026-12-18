@@ -1,6 +1,9 @@
 // Builds a form control for one setting from its description in a params list.
 // Returns the element; calls onChange(value) on every edit.
+import { builtinSprites, fileToSprite } from '../engine/sprites.js';
+
 export function control(key, def, value, onChange, { locked, onToggleLock } = {}) {
+  if (def.type === 'hidden') return null;
   const row = document.createElement('div');
   row.className = `row row-${def.type}`;
 
@@ -56,6 +59,43 @@ export function control(key, def, value, onChange, { locked, onToggleLock } = {}
       input.checked = value;
       input.addEventListener('change', () => onChange(input.checked));
       break;
+    case 'sprite': {
+      // Pick a built-in sprite or upload your own image (PNG with transparency works best).
+      input = document.createElement('select');
+      for (const [id, s] of Object.entries(builtinSprites)) {
+        const o = document.createElement('option');
+        o.value = id;
+        o.textContent = s.label;
+        input.append(o);
+      }
+      if (!builtinSprites[value]) {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = 'Uploaded image';
+        input.append(o);
+      }
+      input.value = value;
+      input.addEventListener('change', () => onChange(input.value));
+      readout = document.createElement('button');
+      readout.textContent = 'Upload…';
+      readout.title = 'Use your own image (PNG, SVG, JPG)';
+      const file = document.createElement('input');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.hidden = true;
+      readout.addEventListener('click', () => file.click());
+      file.addEventListener('change', async () => {
+        if (!file.files[0]) return;
+        try {
+          const { src } = await fileToSprite(file.files[0]);
+          onChange(src);
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+      readout.append(file);
+      break;
+    }
     case 'text':
       input = document.createElement('input');
       input.type = 'text';

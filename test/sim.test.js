@@ -6,6 +6,8 @@ import { boundaries } from '../src/boundaries/index.js';
 import { rules } from '../src/rules/index.js';
 import { builtinPresets } from '../src/presets/builtin.js';
 
+const escapePreset = builtinPresets.find((p) => p.name === 'Escape = 3 more');
+
 const run = (raw, seconds) => {
   const sim = new Sim(normalizeConfig(structuredClone(raw), boundaries, rules), boundaries, rules);
   const events = [];
@@ -31,14 +33,14 @@ for (const preset of builtinPresets) {
 }
 
 test('same seed gives the same result', () => {
-  const a = run(builtinPresets[0], 10).sim;
-  const b = run(builtinPresets[0], 10).sim;
+  const a = run(escapePreset, 10).sim;
+  const b = run(escapePreset, 10).sim;
   assert.deepEqual(a.stats, b.stats);
   assert.equal(a.balls[0]?.x, b.balls[0]?.x);
 });
 
 test('escaping the ring spawns 3 balls', () => {
-  const { sim, events } = run(builtinPresets[0], 20);
+  const { sim, events } = run(escapePreset, 20);
   const escapes = events.filter((e) => e.type === 'escape').length;
   const spawns = events.filter((e) => e.type === 'spawn').length;
   assert.ok(escapes > 0, 'something escaped');
@@ -47,7 +49,7 @@ test('escaping the ring spawns 3 balls', () => {
 });
 
 test('closed ring never leaks', () => {
-  const { events } = run({ ...builtinPresets[0], boundary: { type: 'ringGap', gapSize: 0, spin: 120 }, balls: { count: 30, speed: 2000 } }, 20);
+  const { events } = run({ ...escapePreset, boundary: { type: 'ringGap', gapSize: 0, spin: 120 }, balls: { count: 30, speed: 2000 } }, 20);
   assert.equal(events.filter((e) => e.type === 'escape').length, 0);
 });
 

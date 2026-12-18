@@ -4,6 +4,7 @@ import { Sim, WIDTH, HEIGHT, FPS } from './sim.js';
 import { Renderer } from './render.js';
 import { SoundDesigner, playNote, createMaster } from './audio.js';
 import { createRng } from './rng.js';
+import { loadSprite } from './sprites.js';
 
 const SAMPLE_RATE = 48000;
 let aacReady = null;
@@ -42,6 +43,7 @@ export async function exportMp4(config, boundaries, rules, { onProgress, shouldC
     throw new Error('This browser cannot encode H.264 video. Use a recent Chrome, Edge or Safari.');
   }
   await ensureAac();
+  if (config.balls.look === 'sprite') await loadSprite(config.balls.sprite);
 
   const frames = Math.round(config.duration * FPS);
   onProgress?.(0, 'Rendering sound');

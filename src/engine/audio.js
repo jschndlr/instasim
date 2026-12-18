@@ -68,7 +68,7 @@ export class SoundDesigner {
         } else {
           out.push({ type: s.contactSound, freq: midiToFreq(this.rootMidi + (e.type === 'pop' ? 12 : 19)), gain: 0.7 });
         }
-      } else if ((e.type === 'escape' || e.type === 'ringBreak') && s.escapeSound !== 'off') {
+      } else if ((e.type === 'escape' || e.type === 'ringBreak' || e.type === 'corner') && s.escapeSound !== 'off') {
         out.push({ type: s.escapeSound, freq: midiToFreq(this.rootMidi + 24), gain: 0.8 });
       }
     }

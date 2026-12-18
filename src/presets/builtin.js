@@ -1,6 +1,17 @@
 // Starter presets. Anything not listed falls back to the defaults in each file's params.
 export const builtinPresets = [
   {
+    name: 'Corner hit',
+    seed: 66,
+    duration: 30,
+    world: { gravity: 0, restitution: 1, drag: 0 },
+    balls: { count: 1, radius: 220, speed: 520, look: 'sprite', sprite: 'builtin:retroLogo', spriteAspect: 184 / 569, spriteTint: true },
+    boundary: { type: 'box', margin: 0, thickness: 0 },
+    rules: [{ type: 'hueOnBounce', degrees: 67 }],
+    visuals: { background: '#000000', trail: 0, glow: 0, title: 'Will it hit the corner?', counter: 'Corner hits: {corners}' },
+    audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5 },
+  },
+  {
     name: 'Escape = 3 more',
     seed: 1,
     duration: 30,

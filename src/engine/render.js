@@ -1,4 +1,5 @@
 import { ballColor } from './color.js';
+import { getSprite, tinted } from './sprites.js';
 
 // Draws a simulation onto a 1080x1920 canvas. Ball trails are kept on a separate
 // layer so the walls and text stay crisp.
@@ -30,8 +31,22 @@ export class Renderer {
     tctx.restore();
 
     const glow = v.glow && sim.balls.length < 150 ? v.glow : 0;
+    const sprite = b.look === 'sprite' ? getSprite(b.sprite) : null;
     for (const ball of sim.balls) {
       const color = ballColor(ball);
+      if (sprite) {
+        // Round the hue so tinted copies can be cached.
+        const img = b.spriteTint ? tinted(sprite, ballColor({ ...ball, hue: Math.round(ball.hue) })) : sprite.img;
+        const w = ball.r * 2, h = w * sprite.aspect;
+        tctx.save();
+        if (glow) {
+          tctx.shadowColor = color;
+          tctx.shadowBlur = glow;
+        }
+        tctx.drawImage(img, ball.x - w / 2, ball.y - h / 2, w, h);
+        tctx.restore();
+        continue;
+      }
       tctx.save();
       if (glow) {
         tctx.shadowColor = color;
@@ -76,6 +91,7 @@ export class Renderer {
         .replaceAll('{balls}', sim.stats.balls)
         .replaceAll('{escapes}', sim.stats.escapes)
         .replaceAll('{bounces}', sim.stats.bounces)
+        .replaceAll('{corners}', sim.stats.corners)
         .replaceAll('{time}', sim.time.toFixed(1));
       ctx.font = font(Math.round(v.textSize * 0.85));
       ctx.fillText(text, W / 2, this.canvas.height - 300);

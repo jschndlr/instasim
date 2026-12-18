@@ -16,9 +16,13 @@ export const sections = {
     label: 'Balls',
     params: {
       count: { type: 'number', label: 'Starting balls', min: 1, max: 200, step: 1, randomMax: 4, default: 1 },
-      radius: { type: 'number', label: 'Radius', min: 2, max: 150, step: 1, randomMin: 8, randomMax: 40, default: 22 },
+      radius: { type: 'number', label: 'Radius (half the width)', min: 2, max: 400, step: 1, randomMin: 8, randomMax: 40, default: 22 },
       speed: { type: 'number', label: 'Launch speed', min: 0, max: 3000, step: 10, randomMin: 300, randomMax: 1500, default: 700 },
       spawn: { type: 'select', label: 'Start at', options: ['center', 'random inside'], default: 'center' },
+      look: { type: 'select', label: 'Draw balls as', options: ['circle', 'sprite'], noRandom: true, default: 'circle' },
+      sprite: { type: 'sprite', label: 'Sprite', default: 'builtin:retroLogo' },
+      spriteAspect: { type: 'hidden', default: 184 / 569 },
+      spriteTint: { type: 'bool', label: 'Tint sprite with ball color', noRandom: true, default: true },
       colorMode: { type: 'select', label: 'Coloring', options: ['rainbow', 'single'], default: 'rainbow' },
       color: { type: 'color', label: 'Ball color', default: '#ff3d7f' },
       contact: {
@@ -37,7 +41,7 @@ export const sections = {
       trail: { type: 'number', label: 'Trails', min: 0, max: 0.98, step: 0.01, randomMax: 0.9, default: 0.75 },
       glow: { type: 'number', label: 'Glow', min: 0, max: 60, step: 1, default: 18 },
       title: { type: 'text', label: 'Title text', default: '1 escapes = 3 more' },
-      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {time})', default: 'Balls: {balls}' },
+      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {corners} {time})', default: 'Balls: {balls}' },
       textSize: { type: 'number', label: 'Text size', min: 20, max: 140, step: 1, noRandom: true, default: 72 },
       textColor: { type: 'color', label: 'Text color', noRandom: true, default: '#ffffff' },
     },

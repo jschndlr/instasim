@@ -7,6 +7,7 @@ import { boundaries } from './boundaries/index.js';
 import { rules } from './rules/index.js';
 import { allPresets, loadUserPresets, saveUserPresets } from './presets/store.js';
 import { control, randomValue } from './ui/controls.js';
+import { loadSprite } from './engine/sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const CURRENT_KEY = 'instasim.current.v1';
@@ -100,7 +101,18 @@ function updateClock() {
 
 // ---------- settings panel ----------
 
-function onSetting(section, key, value) {
+async function onSetting(section, key, value) {
+  if (section === 'balls' && key === 'sprite') {
+    // The hitbox follows the image's shape, so learn its aspect ratio before restarting.
+    const sprite = await loadSprite(value);
+    if (!sprite) return alert('Could not load that image.');
+    state.config.balls.spriteAspect = sprite.aspect;
+    state.config[section][key] = value;
+    markDirty();
+    renderPanel();
+    restart();
+    return;
+  }
   state.config[section][key] = value;
   markDirty();
   if (section === 'visuals') {
@@ -245,7 +257,8 @@ function renderPanel() {
   for (const [key, sec] of Object.entries(sections)) {
     const d = section(sec.label, key !== 'world');
     for (const [k, def] of Object.entries(sec.params)) {
-      d.append(control(k, def, cfg[key][k], (v) => onSetting(key, k, v), lockOpts(`${key}.${k}`)));
+      const el = control(k, def, cfg[key][k], (v) => onSetting(key, k, v), lockOpts(`${key}.${k}`));
+      if (el) d.append(el);
     }
     add(key, d);
   }
@@ -273,6 +286,7 @@ function loadConfig(raw, presetName) {
   refreshPresetSelect();
   renderPanel();
   restart();
+  if (state.config.balls.look === 'sprite') loadSprite(state.config.balls.sprite).then(() => renderer.draw(state.sim));
 }
 
 function markDirty() {

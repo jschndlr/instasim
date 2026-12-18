@@ -17,7 +17,7 @@ export class Sim {
     this.balls = [];
     this.events = [];
     this.nextId = 0;
-    this.stats = { balls: 0, escapes: 0, bounces: 0 };
+    this.stats = { balls: 0, escapes: 0, bounces: 0, corners: 0 };
 
     const bDef = boundaries[config.boundary.type];
     this.boundary = bDef.create(config.boundary, this);
@@ -76,7 +76,9 @@ export class Sim {
     } else {
       hue = (id * 47 + rng.range(0, 20)) % 360; sat = 90; light = 62;
     }
-    const ball = { id, x, y, vx, vy, r, hue, sat, light, bounces: 0, escaped: false, age: 0 };
+    // aspect = height / width of the ball's hitbox (only the screen box uses non-round hitboxes).
+    const aspect = b.look === 'sprite' ? b.spriteAspect : 1;
+    const ball = { id, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, escaped: false, age: 0 };
     this.balls.push(ball);
     if (!opts.silent) this.emit({ type: 'spawn', ball });
     return ball;

@@ -17,7 +17,8 @@ export const sections = {
   balls: {
     label: 'Balls',
     params: {
-      count: { type: 'number', label: 'Starting balls', min: 1, max: 200, step: 1, randomMax: 4, default: 1 },
+      count: { type: 'number', label: 'Starting balls', min: 1, max: 200, step: 1, randomMax: 4, default: 1, showIf: (b) => !b.racers?.length },
+      racers: { type: 'racers', label: 'Racers (named balls)', default: [] },
       radius: { type: 'number', label: 'Radius (half the width)', min: 2, max: 400, step: 1, randomMin: 8, randomMax: 40, default: 22 },
       speed: { type: 'number', label: 'Launch speed', min: 0, max: 3000, step: 10, randomMin: 300, randomMax: 1500, default: 700 },
       spawn: { type: 'select', label: 'Start at', options: ['center', 'random inside'], default: 'center' },
@@ -43,9 +44,11 @@ export const sections = {
       trail: { type: 'number', label: 'Trails', min: 0, max: 0.98, step: 0.01, randomMax: 0.9, default: 0.75 },
       glow: { type: 'number', label: 'Glow', min: 0, max: 60, step: 1, default: 18 },
       title: { type: 'text', label: 'Title text', default: '1 escapes = 3 more' },
-      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {corners} {time})', default: 'Balls: {balls}' },
+      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {corners} {time} {leader})', default: 'Balls: {balls}' },
       textSize: { type: 'number', label: 'Text size', min: 20, max: 140, step: 1, noRandom: true, default: 72 },
       textColor: { type: 'color', label: 'Text color', noRandom: true, default: '#ffffff' },
+      showNames: { type: 'bool', label: 'Show ball names', noRandom: true, default: true },
+      nameSize: { type: 'number', label: 'Name size', min: 16, max: 120, step: 1, noRandom: true, default: 48 },
     },
   },
   audio: {

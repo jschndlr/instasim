@@ -4,6 +4,7 @@ import { builtinSprites, fileToSprite } from '../engine/sprites.js';
 
 export function control(key, def, value, onChange, { locked, onToggleLock } = {}) {
   if (def.type === 'hidden') return null;
+  if (def.type === 'racers') return racersControl(def, value, onChange);
   const row = document.createElement('div');
   row.className = `row row-${def.type}`;
 
@@ -152,4 +153,66 @@ function hslToHex(h, s, l) {
   const a = s * Math.min(l, 1 - l);
   const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   return '#' + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+
+const RACER_COLORS = ['#ff4f9a', '#3fd0ff', '#ffd23f', '#5cff7a', '#b06bff', '#ff8a3d', '#ffffff', '#ff4040'];
+const RACER_NAMES = ['Pink', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange', 'White', 'Red'];
+
+// A list of named, colored balls. Edits always produce a new array.
+function racersControl(def, value, onChange) {
+  const list = (value ?? []).map((r) => ({ ...r }));
+  const box = document.createElement('div');
+  box.className = 'racers';
+  const title = document.createElement('label');
+  title.textContent = def.label;
+  box.append(title);
+  const emit = () => onChange(list.map((r) => ({ ...r })));
+
+  list.forEach((racer, i) => {
+    const row = document.createElement('div');
+    row.className = 'racer';
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.value = racer.color;
+    color.addEventListener('input', () => {
+      racer.color = color.value;
+      emit();
+    });
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.value = racer.name;
+    name.addEventListener('change', () => {
+      racer.name = name.value;
+      emit();
+    });
+    const rm = document.createElement('button');
+    rm.textContent = '✕';
+    rm.title = 'Remove racer';
+    rm.addEventListener('click', () => {
+      list.splice(i, 1);
+      emit();
+    });
+    row.append(color, name, rm);
+    box.append(row);
+  });
+
+  const add = document.createElement('button');
+  add.textContent = list.length ? '+ Add racer' : '+ Add racers (named balls)';
+  add.addEventListener('click', () => {
+    // Starting from nothing, add two so there's a race.
+    const n = list.length ? 1 : 2;
+    for (let k = 0; k < n; k++) {
+      const i = list.length % RACER_NAMES.length;
+      list.push({ name: RACER_NAMES[i], color: RACER_COLORS[i] });
+    }
+    emit();
+  });
+  box.append(add);
+  if (list.length) {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'Racers replace "Starting balls". Use {name} in a message or end screen, e.g. "{name} WINS!"';
+    box.append(hint);
+  }
+  return box;
 }

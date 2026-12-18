@@ -178,3 +178,13 @@ test('box size and position are respected', () => {
     assert.ok(b.y - b.r >= 960 - 400 - 150 + 10 - 0.01 && b.y + b.r <= 960 - 400 + 150 - 10 + 0.01, `y ${b.y}`);
   }
 });
+
+test('corner race: racers are named and the first corner names the winner', () => {
+  const preset = builtinPresets.find((p) => p.name === 'Corner race');
+  const { sim, events } = run(preset, 45);
+  assert.deepEqual(sim.balls.map((b) => b.name), ['Pink', 'Blue', 'Yellow', 'Green']);
+  const first = events.find((e) => e.type === 'corner');
+  assert.ok(first, 'someone hit a corner');
+  assert.equal(sim.endScreen.text, `${first.ball.name} WINS!`);
+  assert.ok(sim.ended);
+});

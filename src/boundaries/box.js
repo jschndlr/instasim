@@ -39,6 +39,7 @@ export default {
         if ((hitX || hitY) && Math.abs((ball.lastXHit ?? -9) - (ball.lastYHit ?? -9)) < p.cornerWindow) {
           ball.lastXHit = ball.lastYHit = undefined;
           sim.stats.corners++;
+          ball.corners = (ball.corners ?? 0) + 1;
           sim.emit({ type: 'corner', ball });
         }
         return hitX || hitY;

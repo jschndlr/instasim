@@ -14,6 +14,9 @@ export default {
         x: atBall ? ball.x : undefined,
         y: atBall ? ball.y : undefined,
         hue: p.inheritColor && ball ? ball.hue : undefined,
+        sat: p.inheritColor && ball ? ball.sat : undefined,
+        light: p.inheritColor && ball ? ball.light : undefined,
+        name: p.inheritColor && ball ? ball.name : undefined,
       });
     }
   },

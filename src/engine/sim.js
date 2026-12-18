@@ -44,8 +44,12 @@ export class Sim {
       .map((r) => createTrigger(r, this, actions));
 
     const b = config.balls;
-    for (let i = 0; i < b.count; i++) {
-      this.spawnBall({ at: b.spawn === 'center' ? 'center' : 'random', silent: true });
+    const at = b.spawn === 'center' ? 'center' : 'random';
+    if (b.racers?.length) {
+      // Racers: one named, colored ball each.
+      for (const racer of b.racers) this.spawnBall({ at, silent: true, name: racer.name, color: racer.color });
+    } else {
+      for (let i = 0; i < b.count; i++) this.spawnBall({ at, silent: true });
     }
     this.stats.balls = this.liveBalls().length;
   }
@@ -102,8 +106,10 @@ export class Sim {
     }
     const id = this.nextId++;
     let hue, sat, light;
-    if (opts.hue !== undefined) {
-      hue = opts.hue; sat = 90; light = 62;
+    if (opts.color) {
+      ({ h: hue, s: sat, l: light } = hexToHsl(opts.color));
+    } else if (opts.hue !== undefined) {
+      hue = opts.hue; sat = opts.sat ?? 90; light = opts.light ?? 62;
     } else if (b.colorMode === 'single') {
       ({ h: hue, s: sat, l: light } = hexToHsl(b.color));
     } else {
@@ -111,7 +117,8 @@ export class Sim {
     }
     // aspect = height / width of the ball's hitbox (only the screen box uses non-round hitboxes).
     const aspect = b.look === 'sprite' ? b.spriteAspect : 1;
-    const ball = { id, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, escaped: false, age: 0 };
+    const name = opts.name ?? '';
+    const ball = { id, name, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, corners: 0, escaped: false, age: 0 };
     this.balls.push(ball);
     if (!opts.silent) this.emit({ type: 'spawn', ball });
     return ball;
@@ -131,13 +138,26 @@ export class Sim {
   }
 
   // Fill in {balls}, {time}, ... with the current values.
-  formatText(text) {
+  // {name} is the name of the ball that caused the event (when there is one).
+  formatText(text, ball) {
     return String(text ?? '')
+      .replaceAll('{name}', ball?.name || (ball ? `Ball ${ball.id + 1}` : ''))
+      .replaceAll('{leader}', this.leader())
       .replaceAll('{balls}', this.stats.balls)
       .replaceAll('{escapes}', this.stats.escapes)
       .replaceAll('{bounces}', this.stats.bounces)
       .replaceAll('{corners}', this.stats.corners)
       .replaceAll('{time}', this.time.toFixed(1));
+  }
+
+  // Name of the racer with the most corner hits, then wall hits.
+  leader() {
+    let best = null;
+    for (const b of this.balls) {
+      if (!b.name || b.dead) continue;
+      if (!best || b.corners > best.corners || (b.corners === best.corners && b.bounces > best.bounces)) best = b;
+    }
+    return best?.name ?? '';
   }
 
   showMessage(p) {

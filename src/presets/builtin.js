@@ -24,6 +24,35 @@ export const builtinPresets = [
     audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5 },
   },
   {
+    name: 'Corner race',
+    seed: 7,
+    duration: 45,
+    world: { gravity: 0, restitution: 1, drag: 0 },
+    balls: {
+      radius: 120, speed: 650, spawn: 'random inside', look: 'sprite', sprite: 'builtin:retroLogo', spriteAspect: 184 / 569, spriteTint: true,
+      racers: [
+        { name: 'Pink', color: '#ff4f9a' },
+        { name: 'Blue', color: '#3fd0ff' },
+        { name: 'Yellow', color: '#ffd23f' },
+        { name: 'Green', color: '#5cff7a' },
+      ],
+    },
+    boundary: { type: 'box', width: 1080, height: 1920, thickness: 0 },
+    rules: [
+      {
+        when: 'corner',
+        once: true,
+        actions: [
+          { type: 'explode', remove: false, particles: 90, power: 1300 },
+          { type: 'background', mode: 'flash', color: '#ffffff', seconds: 0.3 },
+          { type: 'endScreen', text: '{name} WINS!', subtext: 'first corner after {time}s', colorFromBall: true, freeze: true, dim: 0.55, endAfter: 3 },
+        ],
+      },
+    ],
+    visuals: { background: '#000000', trail: 0, glow: 0, title: 'Which one hits the corner first?', counter: '{time}s', showNames: true, nameSize: 44 },
+    audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5, maxNotesPerFrame: 2 },
+  },
+  {
     name: 'Escape = 3 more',
     seed: 1,
     duration: 30,

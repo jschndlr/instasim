@@ -57,8 +57,15 @@ Each rule can also fire only every Nth time (counted overall or per ball), or on
 | End screen | Dims the scene, shows big text, optionally freezes, and can end the video N seconds later (the export gets shorter too). |
 | Change background, slow motion, play sound, change gap size | |
 
-Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}` and `{time}`. In messages and end
+Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}`, `{time}`, `{name}` and `{leader}`. In messages and end
 screens they show the value at the moment the event happened.
+
+**Racers** (Balls section): add named balls, each with its own color. They replace *Starting balls*.
+Use `{name}` in a message or end screen to show the ball that caused the event, so
+*When ball hits a corner (first time only) → End screen "{name} WINS!"* makes a race; turn on
+*Use the ball's color* to show it in the winner's color. Names are drawn under each ball (Look → Show ball names),
+and `{leader}` in the counter shows the racer with the most corner hits.
+See the ★ Corner race preset.
 
 **Sprites** (Balls section): set *Draw balls as* to *sprite* to draw each ball as an image, either the built-in retro logo (an original design) or your own upload (PNG with transparency works best; it's shrunk to 512px and saved inside the preset). *Tint sprite with ball color* recolors it, so rules like *Change color on bounce* still work. The ball's radius is half the sprite's width. In the screen box the hitbox is a rectangle matching the image, so edges and corners line up; other boundaries still use a circle. The box counts corner hits for the `{corners}` counter.
 

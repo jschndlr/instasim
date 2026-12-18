@@ -116,6 +116,11 @@ async function onSetting(section, key, value) {
   }
   state.config[section][key] = value;
   markDirty();
+  if (section === 'balls' && key === 'racers') {
+    restart();
+    renderPanel();
+    return;
+  }
   if (section === 'visuals') {
     renderer.draw(state.sim);
     persistCurrent();
@@ -208,6 +213,7 @@ function renderPanel() {
   for (const [key, sec] of Object.entries(sections)) {
     const d = section(sec.label, key !== 'world');
     for (const [k, def] of Object.entries(sec.params)) {
+      if (def.showIf && !def.showIf(cfg[key])) continue;
       const el = control(k, def, cfg[key][k], (v) => onSetting(key, k, v), lockOpts(`${key}.${k}`));
       if (el) d.append(el);
     }

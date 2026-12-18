@@ -78,6 +78,7 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     ctx.drawImage(this.trail, 0, 0);
     sim.boundary.draw(ctx, v);
+    if (v.showNames) this.drawNames(sim);
     if (sim.flash) {
       const k = 1 - (sim.time - sim.flash.at) / sim.flash.seconds;
       if (k > 0) {
@@ -95,6 +96,28 @@ export class Renderer {
 
   fill(sim, text) {
     return sim.formatText(text);
+  }
+
+  drawNames(sim) {
+    const { ctx } = this;
+    const v = sim.config.visuals;
+    ctx.save();
+    ctx.font = font(v.nameSize);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = Math.max(3, v.nameSize / 8);
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineJoin = 'round';
+    for (const b of sim.balls) {
+      if (!b.name || b.dead) continue;
+      const y = b.y + b.r * (b.aspect ?? 1) + 8;
+      // Keep the label on screen even when the ball is at the bottom edge.
+      const ly = y + v.nameSize > this.canvas.height ? b.y - b.r * (b.aspect ?? 1) - 8 - v.nameSize : y;
+      ctx.fillStyle = ballColor({ ...b, light: Math.max(b.light, 60) });
+      ctx.strokeText(b.name, b.x, ly);
+      ctx.fillText(b.name, b.x, ly);
+    }
+    ctx.restore();
   }
 
   drawMessages(sim) {

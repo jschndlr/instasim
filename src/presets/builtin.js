@@ -53,6 +53,26 @@ export const builtinPresets = [
     audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5, maxNotesPerFrame: 2 },
   },
   {
+    name: 'Copier vs lava',
+    seed: 4,
+    duration: 40,
+    world: { gravity: 900, maxBalls: 400 },
+    balls: { count: 2, radius: 18, speed: 900, spawn: 'random inside' },
+    boundary: { type: 'box', width: 1040, height: 1880, thickness: 6 },
+    objects: [
+      { name: 'Copier', shape: 'circle', x: 540, y: 760, radius: 150, solid: false, color: '#5cff7a' },
+      { name: 'Paddle', shape: 'line', x: 540, y: 1250, length: 520, thickness: 18, spin: 70, solid: true, color: '#ffffff' },
+      { name: 'Lava', shape: 'line', x: 540, y: 1760, length: 280, thickness: 14, solid: false, color: '#ff4040' },
+    ],
+    rules: [
+      { when: 'object', object: 'Copier', actions: [{ type: 'duplicate', copies: 2, spread: 35 }] },
+      { when: 'object', object: 'Lava', actions: [{ type: 'explode', particles: 18, power: 700 }] },
+      { when: 'ballCount', threshold: 390, actions: [{ type: 'endScreen', text: 'THE COPIER WINS', subtext: '{balls} balls in {time}s', freeze: false, endAfter: 3 }] },
+    ],
+    visuals: { title: 'Green copies, red destroys', counter: 'Balls: {balls}', trail: 0.6 },
+    audio: { bounceSound: 'melody', instrument: 'pluck', maxNotesPerFrame: 3 },
+  },
+  {
     name: 'Escape = 3 more',
     seed: 1,
     duration: 30,

@@ -6,6 +6,8 @@ import { createRng } from './engine/rng.js';
 import { boundaries } from './boundaries/index.js';
 import { actions } from './actions/index.js';
 import { renderRules } from './ui/rulesPanel.js';
+import { renderObjects } from './ui/objectsPanel.js';
+import { objectParams } from './engine/objects.js';
 import { allPresets, loadUserPresets, saveUserPresets } from './presets/store.js';
 import { control, randomValue } from './ui/controls.js';
 import { loadSprite } from './engine/sprites.js';
@@ -197,6 +199,18 @@ function renderPanel() {
   }
   add('boundary', bnd);
 
+  // Objects
+  const ob = section('Objects');
+  renderObjects(ob, cfg, actions, {
+    lockOpts,
+    changed: ({ rerender } = {}) => {
+      markDirty();
+      restart();
+      if (rerender) renderPanel();
+    },
+  });
+  add('objects', ob);
+
   // Rules
   const rl = section('Rules');
   renderRules(rl, cfg, actions, {
@@ -297,6 +311,7 @@ function randomize() {
     }
   };
   roll(cfg.boundary, boundaries[cfg.boundary.type].params, 'boundary');
+  (cfg.objects ?? []).forEach((o, i) => roll(o, objectParams, `objects.${i}`));
   cfg.rules.forEach((r, i) =>
     r.actions.forEach((a, j) => roll(a, actions[a.type].params, `rules.${i}.actions.${j}`)),
   );

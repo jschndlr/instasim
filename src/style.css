@@ -84,3 +84,16 @@ input[type='color'] { width: 44px; height: 26px; padding: 0; border: 1px solid v
 .racer { display: grid; grid-template-columns: 44px 1fr 30px; gap: 6px; align-items: center; }
 .racer button { padding: 4px 0; }
 .hint { color: var(--muted); font-size: 11px; }
+
+.condition { display: grid; grid-template-columns: 22px 1fr 1fr 30px; grid-template-areas: 'tag what what rm' '. op val .'; gap: 4px; align-items: center; margin: 6px 0; }
+.condition > :nth-child(1) { grid-area: tag; }
+.condition > :nth-child(2) { grid-area: what; }
+.condition > :nth-child(3) { grid-area: op; }
+.condition > :nth-child(4) { grid-area: val; }
+.condition > :nth-child(5) { grid-area: rm; }
+.object .rule-head span { flex: 1; }
+.condition > span { color: #9fd6ff; font-weight: 600; font-size: 12px; }
+.condition select, .condition input { min-width: 0; padding: 4px 5px; font-size: 12px; }
+.condition button { padding: 2px 0; }
+.add-condition { font-size: 12px; padding: 3px 8px; margin: 2px 0 4px; color: #9fd6ff; background: none; border-style: dashed; }
+.object { background: #1c1f2a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }

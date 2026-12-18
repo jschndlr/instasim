@@ -1,5 +1,5 @@
 import { control } from './controls.js';
-import { events, triggerParams, targetParam } from '../engine/events.js';
+import { events, triggerParams, targetParam, conditionKinds, newCondition } from '../engine/events.js';
 import { normalizeRule, normalizeAction } from '../engine/schema.js';
 import { ruleTemplates } from '../presets/ruleTemplates.js';
 
@@ -64,8 +64,10 @@ export function renderRules(root, cfg, actions, { changed, lockOpts }) {
     );
     card.append(head);
 
-    for (const [k, def] of Object.entries(triggerParams)) {
-      if (!visible(def, rule)) continue;
+    for (const [k, baseDef] of Object.entries(triggerParams)) {
+      if (!visible(baseDef, rule)) continue;
+      // The object list comes from the objects in this config.
+      const def = k === 'object' ? { ...baseDef, options: ['any', ...(cfg.objects ?? []).map((o) => o.name)] } : baseDef;
       card.append(
         control(k, def, rule[k], (v) => {
           rule[k] = v;
@@ -73,6 +75,56 @@ export function renderRules(root, cfg, actions, { changed, lockOpts }) {
         }),
       );
     }
+
+    // Conditions ("If ...")
+    rule.conditions.forEach((c, j) => {
+      const row = document.createElement('div');
+      row.className = 'condition';
+      const tag = document.createElement('span');
+      tag.textContent = j ? 'and' : 'If';
+      const kind = conditionKinds[c.what];
+      const what = selectEl(Object.entries(conditionKinds).map(([k, d]) => [k, d.label]), c.what);
+      what.addEventListener('change', () => {
+        c.what = what.value;
+        c.op = conditionKinds[c.what].ops[0];
+        changed({ rerender: true });
+      });
+      const op = selectEl(kind.ops.map((o) => [o, o]), c.op);
+      op.addEventListener('change', () => {
+        c.op = op.value;
+        changed();
+      });
+      row.append(tag, what, op);
+      if (kind.value) {
+        const val = document.createElement('input');
+        val.type = kind.value === 'number' ? 'number' : 'text';
+        val.value = kind.value === 'number' ? c.value : c.text;
+        val.className = 'cond-value';
+        val.addEventListener('change', () => {
+          if (kind.value === 'number') c.value = Number(val.value);
+          else c.text = val.value;
+          changed();
+        });
+        row.append(val);
+      } else {
+        row.append(document.createElement('span'));
+      }
+      row.append(
+        iconButton('✕', 'Remove condition', () => {
+          rule.conditions.splice(j, 1);
+          changed({ rerender: true });
+        }),
+      );
+      card.append(row);
+    });
+    const addCond = document.createElement('button');
+    addCond.className = 'add-condition';
+    addCond.textContent = rule.conditions.length ? '+ and…' : '+ If… (condition)';
+    addCond.addEventListener('click', () => {
+      rule.conditions.push(newCondition());
+      changed({ rerender: true });
+    });
+    card.append(addCond);
 
     // Actions
     rule.actions.forEach((a, j) => {

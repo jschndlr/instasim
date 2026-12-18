@@ -78,6 +78,7 @@ export class Renderer {
     ctx.fillRect(0, 0, W, H);
     ctx.drawImage(this.trail, 0, 0);
     sim.boundary.draw(ctx, v);
+    for (const o of sim.objects) o.draw(ctx, v);
     if (v.showNames) this.drawNames(sim);
     if (sim.flash) {
       const k = 1 - (sim.time - sim.flash.at) / sim.flash.seconds;

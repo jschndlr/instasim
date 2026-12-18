@@ -5,6 +5,7 @@ export const events = {
   corner: { label: 'Ball hits a corner' },
   escape: { label: 'Ball escapes' },
   touch: { label: 'Balls touch' },
+  object: { label: 'Ball hits an object' },
   ringBreak: { label: 'A ring breaks' },
   spawn: { label: 'A ball spawns' },
   start: { label: 'Video starts' },
@@ -13,13 +14,10 @@ export const events = {
   ballCount: { label: 'Ball count reaches' },
 };
 
-// Sim event types that count as a rule event.
-const ALIASES = { hit: 'touch', merge: 'touch', pop: 'touch' };
-export const ruleEventOf = (type) => ALIASES[type] ?? type;
-
 // Settings every rule has. showIf hides ones that don't apply to the chosen event.
-const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'ringBreak', 'spawn'];
+const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'object', 'ringBreak', 'spawn'];
 export const triggerParams = {
+  object: { type: 'select', label: 'Which object', options: ['any'], noRandom: true, default: 'any', showIf: (r) => r.when === 'object' },
   interval: { type: 'number', label: 'Every (seconds)', min: 0.1, max: 30, step: 0.1, default: 1, showIf: (r) => r.when === 'timer' },
   at: { type: 'number', label: 'At (seconds)', min: 0, max: 90, step: 0.1, default: 10, showIf: (r) => r.when === 'time' },
   threshold: { type: 'number', label: 'Ball count', min: 1, max: 1500, step: 1, default: 100, showIf: (r) => r.when === 'ballCount' },
@@ -30,46 +28,114 @@ export const triggerParams = {
 
 // For actions that act on a ball.
 export const targetParam = {
-  type: 'select', label: 'Apply to', options: ['that ball', 'all balls'], noRandom: true, default: 'that ball',
+  type: 'select', label: 'Apply to', options: ['that ball', 'the other ball', 'all balls'], noRandom: true, default: 'that ball',
 };
+
+// "If ..." conditions. A rule runs only when all of its conditions are true.
+// For "Balls touch" each of the two balls gets a turn as "the ball", with the other as "the other ball".
+const NUM_OPS = ['>', '<', '≥', '≤', '=', '≠'];
+const speed = (b) => Math.hypot(b.vx, b.vy);
+export const conditionKinds = {
+  size: { label: 'Ball size (radius)', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.r },
+  sizeVsOther: { label: 'Ball size vs the other ball', ops: ['is bigger', 'is smaller', 'is the same size'], value: null },
+  speed: { label: 'Ball speed', ops: NUM_OPS, value: 'number', get: (c) => c.ball && speed(c.ball) },
+  bounces: { label: 'Ball’s wall hits', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.bounces },
+  corners: { label: 'Ball’s corner hits', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.corners },
+  age: { label: 'Ball age (seconds)', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.age },
+  name: { label: 'Ball name', ops: ['is', 'is not'], value: 'text', get: (c) => c.ball?.name },
+  ballCount: { label: 'Number of balls', ops: NUM_OPS, value: 'number', get: (c) => c.sim.stats.balls },
+  time: { label: 'Video time (seconds)', ops: NUM_OPS, value: 'number', get: (c) => c.sim.time },
+  chance: { label: 'Random chance (%)', ops: ['≤'], value: 'number', get: (c) => c.sim.rng.next() * 100 },
+};
+
+export const newCondition = () => ({ what: 'size', op: '>', value: 30, text: '' });
+
+function compare(a, op, b) {
+  switch (op) {
+    case '>': return a > b;
+    case '<': return a < b;
+    case '≥': return a >= b;
+    case '≤': return a <= b;
+    case '=': return Math.abs(a - b) < 1e-6;
+    case '≠': return Math.abs(a - b) >= 1e-6;
+    case 'is': return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    case 'is not': return String(a).trim().toLowerCase() !== String(b).trim().toLowerCase();
+  }
+  return false;
+}
+
+export function checkCondition(cond, c) {
+  const kind = conditionKinds[cond.what];
+  if (!kind) return true;
+  if (cond.what === 'sizeVsOther') {
+    if (!c.ball || !c.other) return false;
+    const d = c.ball.r - c.other.r;
+    if (cond.op === 'is bigger') return d >= 0.5;
+    if (cond.op === 'is smaller') return d <= -0.5;
+    return Math.abs(d) < 0.5;
+  }
+  const v = kind.get(c);
+  if (v === undefined || v === null) return false;
+  return compare(v, cond.op, kind.value === 'text' ? cond.text : cond.value);
+}
 
 export function createTrigger(cfg, sim, actionDefs) {
   const counts = new Map();
   let fired = false;
   let timer = 0;
 
-  function fire(event) {
+  // Run the actions. `who` lists the {ball, other} pairs that passed the conditions
+  // (two for a touch, one for most events, an empty pair when the event has no ball).
+  function fire(event, who) {
     if (cfg.once && fired) return;
     fired = true;
     for (const a of cfg.actions ?? []) {
       if (a.enabled === false) continue;
       const def = actionDefs[a.type];
       if (!def) continue;
-      if (def.perBall) {
-        const targets = a.target === 'all balls' || !event.ball
-          ? sim.balls.filter((b) => !b.escaped && !b.dead)
-          : [event.ball];
-        for (const ball of targets) def.run(a, { sim, ball, event });
-      } else {
-        def.run(a, { sim, ball: event.ball, event });
+      if (!def.perBall) {
+        def.run(a, { sim, ball: who[0].ball, other: who[0].other, event });
+        continue;
+      }
+      if (a.target === 'all balls' || !who[0].ball) {
+        for (const ball of sim.balls.filter((b) => !b.escaped && !b.dead)) def.run(a, { sim, ball, event });
+        continue;
+      }
+      for (const { ball, other } of who) {
+        const target = a.target === 'the other ball' ? other : ball;
+        if (target) def.run(a, { sim, ball: target, other: target === ball ? other : ball, event });
       }
     }
   }
 
+  const passes = (pair) => (cfg.conditions ?? []).every((cond) => checkCondition(cond, { sim, ...pair }));
+
+  function attempt(event, pairs) {
+    const who = pairs.filter(passes);
+    if (!who.length) return;
+    if (cfg.once && fired) return;
+    fire(event, who);
+  }
+
   return {
     handle(event) {
-      if (ruleEventOf(event.type) !== cfg.when) return;
+      if (event.type !== cfg.when) return;
+      if (cfg.when === 'object' && cfg.object !== 'any' && event.object !== cfg.object) return;
       const key = cfg.countPer === 'per ball' && event.ball ? event.ball.id : 'all';
       const n = (counts.get(key) ?? 0) + 1;
       counts.set(key, n);
       if (n % Math.max(1, cfg.every) !== 0) return;
-      fire(event);
+      const pairs = event.other
+        ? [{ ball: event.ball, other: event.other }, { ball: event.other, other: event.ball }]
+        : [{ ball: event.ball, other: null }];
+      attempt(event, pairs);
     },
     // Called once per frame with the frame's length in video seconds.
     tick(dt) {
+      const none = [{ ball: null, other: null }];
       switch (cfg.when) {
         case 'start':
-          if (!fired) fire({ type: 'start' });
+          if (!fired) attempt({ type: 'start' }, none);
           break;
         case 'timer':
           timer += dt;
@@ -77,14 +143,14 @@ export function createTrigger(cfg, sim, actionDefs) {
             timer -= cfg.interval;
             const n = (counts.get('all') ?? 0) + 1;
             counts.set('all', n);
-            if (n % Math.max(1, cfg.every) === 0) fire({ type: 'timer' });
+            if (n % Math.max(1, cfg.every) === 0) attempt({ type: 'timer' }, none);
           }
           break;
         case 'time':
-          if (!fired && sim.time >= cfg.at) fire({ type: 'time' });
+          if (!fired && sim.time >= cfg.at) attempt({ type: 'time' }, none);
           break;
         case 'ballCount':
-          if (!fired && sim.stats.balls >= cfg.threshold) fire({ type: 'ballCount' });
+          if (!fired && sim.stats.balls >= cfg.threshold) attempt({ type: 'ballCount' }, none);
           break;
       }
     },

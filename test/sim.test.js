@@ -62,7 +62,7 @@ const crowd = (contact) => ({
 
 test('merge combines balls and keeps their total area', () => {
   const { sim, events } = run(crowd('merge'), 10);
-  const merges = events.filter((e) => e.type === 'merge').length;
+  const merges = events.filter((e) => e.type === 'touch' && e.kind === 'merge').length;
   assert.ok(merges > 0, 'some balls merged');
   assert.equal(sim.balls.length, 40 - merges);
   const area = sim.balls.reduce((s, b) => s + b.r * b.r, 0);
@@ -71,14 +71,49 @@ test('merge combines balls and keeps their total area', () => {
 
 test('pop both removes two balls per contact', () => {
   const { sim, events } = run(crowd('pop both'), 10);
-  const pops = events.filter((e) => e.type === 'pop').length;
+  const pops = events.filter((e) => e.type === 'touch' && e.kind === 'pop both').length;
   assert.ok(pops > 0);
   assert.equal(sim.balls.length, 40 - 2 * pops);
 });
 
-test('pass through never touches', () => {
+test('pass through: no touch events unless a rule listens for them', () => {
   const { events } = run(crowd('pass through'), 5);
-  assert.equal(events.filter((e) => ['hit', 'merge', 'pop'].includes(e.type)).length, 0);
+  assert.equal(events.filter((e) => e.type === 'touch').length, 0);
+  const listening = { ...crowd('pass through'), rules: [{ when: 'touch', actions: [] }] };
+  const { sim, events: ev2 } = run(listening, 5);
+  assert.ok(ev2.filter((e) => e.type === 'touch').length > 0);
+  assert.equal(sim.balls.length, 40, 'nobody was removed');
+});
+
+test('pop smaller: equal balls never pop each other', () => {
+  const { sim } = run(crowd('pop smaller'), 10);
+  assert.equal(sim.balls.length, 40);
+});
+
+test('touch rule with "smaller than the other" shrinks only the smaller ball', () => {
+  const cfg = {
+    seed: 1,
+    world: { gravity: 0 },
+    balls: { count: 1, radius: 40, speed: 0 },
+    boundary: { type: 'box', width: 1080, height: 1920 },
+    rules: [
+      { when: 'start', actions: [{ type: 'spawnBalls', count: 1 }] },
+      { when: 'touch', conditions: [{ what: 'sizeVsOther', op: 'is smaller' }], actions: [{ type: 'grow', amount: -5, minRadius: 2 }] },
+      { when: 'touch', conditions: [{ what: 'sizeVsOther', op: 'is bigger' }], actions: [{ type: 'color', mode: 'shift hue', degrees: 90 }] },
+    ],
+  };
+  const sim = new Sim(normalizeConfig(cfg, boundaries, actions), boundaries, actions);
+  // Place two balls on top of each other by hand: a big one and a small one.
+  sim.step(1 / FPS);
+  const [big, small] = sim.balls;
+  big.r = 60; small.r = 20;
+  Object.assign(big, { x: 540, y: 960, vx: 0, vy: 0, age: 5 });
+  Object.assign(small, { x: 560, y: 960, vx: 0, vy: 0, age: 5 });
+  const hue = big.hue;
+  sim.step(1 / FPS);
+  assert.equal(big.r, 60);
+  assert.equal(small.r, 15);
+  assert.equal(big.hue, hue + 90);
 });
 
 test('nested rings break when a big ball gets through the gap', () => {
@@ -187,4 +222,56 @@ test('corner race: racers are named and the first corner names the winner', () =
   assert.ok(first, 'someone hit a corner');
   assert.equal(sim.endScreen.text, `${first.ball.name} WINS!`);
   assert.ok(sim.ended);
+});
+
+test('conditions: rule only runs when all are true', () => {
+  const cfg = {
+    seed: 3,
+    world: { gravity: 0 },
+    balls: { count: 1, speed: 800 },
+    boundary: { type: 'box', width: 600, height: 600 },
+    rules: [{ when: 'bounce', conditions: [{ what: 'bounces', op: '>', value: 4 }, { what: 'time', op: '<', value: 100 }], actions: [{ type: 'playSound', sound: 'pop' }] }],
+  };
+  const { events } = run(cfg, 10);
+  const bounces = events.filter((e) => e.type === 'bounce').length;
+  assert.equal(events.filter((e) => e.type === 'sound').length, bounces - 4);
+});
+
+test('objects: a kill line removes balls, a duplicator circle copies them once per pass', () => {
+  const kill = {
+    seed: 2,
+    world: { gravity: 900 },
+    balls: { count: 10, radius: 15, speed: 600, spawn: 'random inside' },
+    boundary: { type: 'box', width: 1080, height: 1920 },
+    objects: [{ name: 'Lava', shape: 'line', x: 540, y: 1700, length: 1080, solid: false }],
+    rules: [{ when: 'object', object: 'Lava', actions: [{ type: 'explode' }] }],
+  };
+  const { sim } = run(kill, 10);
+  assert.equal(sim.balls.length, 0, 'everything fell into the lava');
+
+  const dup = {
+    seed: 2,
+    world: { gravity: 0 },
+    balls: { count: 1, radius: 15, speed: 700 },
+    boundary: { type: 'box', width: 1080, height: 1920 },
+    objects: [{ name: 'Copier', shape: 'circle', x: 540, y: 960, radius: 60, solid: false }],
+    rules: [{ when: 'object', object: 'Copier', actions: [{ type: 'duplicate', copies: 1 }] }],
+  };
+  const { sim: s2, events } = run(dup, 1);
+  // The ball starts inside the circle, so it only copies on later passes, and copies don't chain.
+  const hits = events.filter((e) => e.type === 'object').length;
+  assert.equal(s2.balls.length, 1 + hits);
+  assert.ok(s2.balls.length < 20);
+});
+
+test('solid objects bounce balls', () => {
+  const cfg = {
+    seed: 2,
+    world: { gravity: 1500 },
+    balls: { count: 5, radius: 15, speed: 300 },
+    boundary: { type: 'box', width: 1080, height: 1920 },
+    objects: [{ name: 'Floor', shape: 'box', x: 540, y: 1300, width: 1080, height: 40, solid: true }],
+  };
+  const { sim } = run(cfg, 6);
+  for (const b of sim.balls) assert.ok(b.y < 1300, `ball stayed above the floor (y=${b.y})`);
 });

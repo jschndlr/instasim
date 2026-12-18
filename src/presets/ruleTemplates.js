@@ -28,5 +28,17 @@ export const ruleTemplates = [
     label: '500 balls → end screen',
     rule: { when: 'ballCount', threshold: 500, actions: [{ type: 'endScreen', text: '{balls} BALLS!', subtext: 'in {time} seconds' }] },
   },
-  { label: 'Touch → pop both with explosion', rule: { when: 'touch', actions: [{ type: 'explode', target: 'that ball', particles: 20 }] } },
+  {
+    label: 'Touch → bigger ball eats the smaller one',
+    rule: {
+      when: 'touch',
+      conditions: [{ what: 'sizeVsOther', op: 'is bigger' }],
+      actions: [{ type: 'grow', amount: 4, maxRadius: 300 }, { type: 'explode', target: 'the other ball', particles: 20 }],
+    },
+  },
+  {
+    label: 'Touch → smaller ball shrinks',
+    rule: { when: 'touch', conditions: [{ what: 'sizeVsOther', op: 'is smaller' }], actions: [{ type: 'grow', amount: -3, minRadius: 4 }] },
+  },
+  { label: 'Touch → both explode', rule: { when: 'touch', actions: [{ type: 'explode', particles: 20 }] } },
 ];

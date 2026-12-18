@@ -68,14 +68,14 @@ export class SoundDesigner {
           midi = this.scaleNote(Math.floor(rng() * this.scale.length * 2));
         }
         out.push({ type: s.instrument, freq: midiToFreq(midi), gain: 1 });
-      } else if ((e.type === 'hit' || e.type === 'merge' || e.type === 'pop') && s.contactSound !== 'off') {
+      } else if (e.type === 'touch' && e.kind !== 'pass through' && s.contactSound !== 'off') {
         if (bounceCount++ >= s.maxNotesPerFrame) continue;
         if (s.contactSound === 'note') {
           const span = this.scale.length * 2;
           const i = this.noteIndex++ % (span * 2);
           out.push({ type: s.instrument, freq: midiToFreq(this.scaleNote(i < span ? i : span * 2 - i)), gain: 0.8 });
         } else {
-          out.push({ type: s.contactSound, freq: midiToFreq(this.rootMidi + (e.type === 'pop' ? 12 : 19)), gain: 0.7 });
+          out.push({ type: s.contactSound, freq: midiToFreq(this.rootMidi + (e.kind.startsWith('pop') ? 12 : 19)), gain: 0.7 });
         }
       } else if ((e.type === 'escape' || e.type === 'ringBreak' || e.type === 'corner') && s.escapeSound !== 'off') {
         out.push({ type: s.escapeSound, freq: midiToFreq(this.rootMidi + 24), gain: 0.8 });

@@ -1,6 +1,7 @@
 import { createRng } from './rng.js';
 import { hexToHsl } from './color.js';
 import { createTrigger } from './events.js';
+import { createObject } from './objects.js';
 
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
@@ -39,6 +40,9 @@ export class Sim {
 
     const bDef = boundaries[config.boundary.type];
     this.boundary = bDef.create(config.boundary, this);
+    this.objects = (config.objects ?? []).filter((o) => o.enabled !== false).map((o) => createObject(o, this));
+    this.touchingBefore = new Set();
+    this.listensForTouch = config.rules.some((r) => r.enabled !== false && r.when === 'touch');
     this.triggers = config.rules
       .filter((r) => r.enabled !== false)
       .map((r) => createTrigger(r, this, actions));
@@ -119,6 +123,8 @@ export class Sim {
     const aspect = b.look === 'sprite' ? b.spriteAspect : 1;
     const name = opts.name ?? '';
     const ball = { id, name, x, y, vx, vy, r, aspect, hue, sat, light, bounces: 0, corners: 0, escaped: false, age: 0 };
+    // A ball born inside an object doesn't count as hitting it (otherwise "duplicate on touch" never stops).
+    ball.inObjects = new Set(this.objects.filter((o) => o.overlaps(ball)).map((o) => o.name));
     this.balls.push(ball);
     if (!opts.silent) this.emit({ type: 'spawn', ball });
     return ball;
@@ -203,6 +209,7 @@ export class Sim {
   substep(h) {
     const { world } = this.config;
     this.boundary.update(h, this.time);
+    for (const o of this.objects) o.update(h);
     const dragK = Math.max(0, 1 - world.drag * h);
 
     for (const ball of this.balls) {
@@ -219,7 +226,12 @@ export class Sim {
       ball.age += h;
     }
 
-    if (this.config.balls.contact !== 'pass through') this.collideBalls(world.restitution);
+    // Balls only need checking against each other if they react, or a rule listens for touches.
+    if (this.config.balls.contact !== 'pass through' || this.listensForTouch) {
+      this.touchingNow = new Set();
+      this.collideBalls(world.restitution);
+      this.touchingBefore = this.touchingNow;
+    }
 
     // Copy, because rules may spawn balls while we loop.
     for (const ball of this.balls.slice()) {
@@ -228,6 +240,10 @@ export class Sim {
         ball.bounces++;
         this.stats.bounces++;
         this.emit({ type: 'bounce', ball });
+      }
+      for (const o of this.objects) {
+        if (ball.dead) break;
+        o.interact(ball, world.restitution);
       }
       if (!ball.dead && this.boundary.isEscaped(ball)) {
         ball.escaped = true;
@@ -267,6 +283,10 @@ export class Sim {
     }
   }
 
+  // Two balls overlap. Order of things:
+  //   1. a "touch" event goes to the rules (once when the balls first meet), with both balls'
+  //      sizes still as they were, so conditions like "smaller than the other ball" are fair;
+  //   2. then the "When balls touch" setting does its thing (bounce, merge, pop).
   resolvePair(a, b, restitution) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const dist = Math.hypot(dx, dy);
@@ -274,9 +294,19 @@ export class Sim {
     if (dist >= min || dist === 0) return;
 
     const { contact, contactGrace } = this.config.balls;
+    const key = `${a.id}:${b.id}`;
+    this.touchingNow.add(key);
+    // Freshly spawned balls start on top of each other; give them a moment to spread out.
+    const settled = a.age >= contactGrace && b.age >= contactGrace;
+    if (settled && !this.touchingBefore.has(key)) {
+      this.emit({ type: 'touch', ball: a, other: b, kind: contact });
+    }
+    if (a.dead || b.dead || contact === 'pass through') return;
+
     if (contact !== 'bounce') {
-      // Freshly spawned balls start on top of each other; give them a moment to spread out.
-      if (a.age < contactGrace || b.age < contactGrace) return;
+      if (!settled) return;
+      const sameSize = Math.abs(a.r - b.r) < 0.5;
+      // Older ball counts as bigger on a tie (only matters for merge).
       const [big, small] = a.r >= b.r ? [a, b] : [b, a];
       if (contact === 'merge') {
         const ma = big.r * big.r, mb = small.r * small.r;
@@ -284,15 +314,17 @@ export class Sim {
         big.vy = (big.vy * ma + small.vy * mb) / (ma + mb);
         big.r = Math.sqrt(ma + mb);
         small.dead = true;
-        this.emit({ type: 'merge', ball: big, other: small });
-      } else if (contact === 'pop both') {
-        a.dead = b.dead = true;
-        this.emit({ type: 'pop', ball: a, other: b });
-      } else if (contact === 'pop smaller') {
-        small.dead = true;
-        this.emit({ type: 'pop', ball: small, other: big });
+        return;
       }
-      return;
+      if (contact === 'pop both') {
+        a.dead = b.dead = true;
+        return;
+      }
+      if (contact === 'pop smaller' && !sameSize) {
+        small.dead = true;
+        return;
+      }
+      // pop smaller with two equal balls: nobody loses, they bounce instead.
     }
 
     const nx = dx / dist, ny = dy / dist;
@@ -309,6 +341,5 @@ export class Sim {
     a.vy -= (j / ma) * ny;
     b.vx += (j / mb) * nx;
     b.vy += (j / mb) * ny;
-    this.emit({ type: 'hit', ball: a, other: b });
   }
 }

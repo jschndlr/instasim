@@ -1,4 +1,5 @@
-import { triggerParams, targetParam } from './events.js';
+import { triggerParams, targetParam, newCondition } from './events.js';
+import { objectParams } from './objects.js';
 
 // Settings that every simulation has, grouped into panel sections.
 // Boundaries and rules declare their own settings in their files.
@@ -94,6 +95,7 @@ export function normalizeRule(rule, actions) {
     when: 'bounce',
     ...defaultsFor(triggerParams),
     ...r,
+    conditions: (r.conditions ?? []).map((c) => ({ ...newCondition(), ...c })),
     actions: (r.actions ?? [])
       .filter((a) => actions[a.type])
       .map((a) => normalizeAction(strip(a), actions)),
@@ -134,6 +136,7 @@ export function normalizeConfig(cfg, boundaries, actions) {
   }
   delete bCfg.margin;
   out.boundary = { type: bType, ...defaultsFor(boundaries[bType].params), ...bCfg, type: bType };
+  out.objects = (cfg.objects ?? []).map((o) => ({ enabled: true, ...defaultsFor(objectParams), ...o }));
   out.rules = (cfg.rules ?? []).map((r) => normalizeRule(r, actions));
   return out;
 }

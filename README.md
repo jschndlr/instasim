@@ -48,6 +48,16 @@ the **+ Add rule…** menu has ready-made combos to start from.
 
 Each rule can also fire only every Nth time (counted overall or per ball), or only the first time.
 
+**Conditions** ("If …"): a rule only runs when all its conditions are true. You can check the ball's size,
+speed, wall hits, corner hits, age or name, its size compared with the other ball (for touches), the
+number of balls, the video time, or a random chance.
+
+**Balls touch**: the rule runs once for each of the two balls, as "that ball", with the other one as
+"the other ball", using their sizes from just before they touched. So *When balls touch, if ball size vs
+the other ball is bigger → grow that ball, explode the other ball* is "bigger eats smaller". Touch rules work
+in every "When balls touch" mode, including pass through. In the built-in *pop smaller* mode, two balls of
+the same size bounce off each other instead of one popping.
+
 | Actions (`src/actions/`) | |
 | --- | --- |
 | Spawn balls, grow / shrink, change speed, change color, split, remove ball | Ball actions apply to the ball from the event, or to all balls. |
@@ -59,6 +69,12 @@ Each rule can also fire only every Nth time (counted overall or per ball), or on
 
 Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}`, `{time}`, `{name}` and `{leader}`. In messages and end
 screens they show the value at the moment the event happened.
+
+**Objects**: extra lines, circles and boxes you place anywhere. Each one is either solid (balls bounce off
+it) or a see-through zone, can spin, and fires *Ball hits an object* (once per touch) for rules, which can pick the
+object by name. The **+ Add object…** menu adds ready-made ones with their rule: kill line, duplicator circle,
+speed-up zone, shrink ring, spinning paddle, bumper. A ball that starts inside a zone (like a fresh copy) doesn't
+count as hitting it until it leaves and comes back.
 
 **Racers** (Balls section): add named balls, each with its own color. They replace *Starting balls*.
 Use `{name}` in a message or end screen to show the ball that caused the event, so

@@ -1,5 +1,6 @@
 import { createRng } from './rng.js';
 import { hexToHsl } from './color.js';
+import { createTrigger } from './events.js';
 
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
@@ -7,44 +8,76 @@ export const FPS = 60;
 
 // A deterministic simulation: the same config and seed always plays out the same way,
 // so the live preview and the exported video match.
+//
+// `time` is video time. Physics can run slower than video time during slow motion, and stops
+// while frozen (end screen).
 export class Sim {
-  constructor(config, boundaries, rules) {
+  constructor(config, boundaries, actions) {
     this.config = config;
     this.width = WIDTH;
     this.height = HEIGHT;
     this.rng = createRng(config.seed);
     this.time = 0;
     this.balls = [];
+    this.particles = [];
+    this.messages = [];
     this.events = [];
     this.nextId = 0;
+    this.depth = 0;
     this.stats = { balls: 0, escapes: 0, bounces: 0, corners: 0 };
+
+    // State that actions can change.
+    this.timeScale = 1;
+    this.slowUntil = 0;
+    this.frozen = false;
+    this.endScreen = null;
+    this.endTime = null;
+    this.background = null;
+    this.flash = null;
+    this.titleText = null;
+    this.counterText = null;
 
     const bDef = boundaries[config.boundary.type];
     this.boundary = bDef.create(config.boundary, this);
-    this.rules = config.rules
+    this.triggers = config.rules
       .filter((r) => r.enabled !== false)
-      .map((r) => rules[r.type].create(r, this));
+      .map((r) => createTrigger(r, this, actions));
 
     const b = config.balls;
     for (let i = 0; i < b.count; i++) {
       this.spawnBall({ at: b.spawn === 'center' ? 'center' : 'random', silent: true });
     }
+    this.stats.balls = this.liveBalls().length;
   }
 
+  liveBalls() {
+    return this.balls.filter((b) => !b.escaped && !b.dead);
+  }
+
+  // Record an event (for sound) and run any rules listening for it.
   emit(event) {
-    this.events.push({ ...event, time: this.time });
+    const e = { ...event, time: this.time };
+    this.events.push(e);
+    if (this.depth > 4) return; // stop runaway chains (e.g. "on spawn → spawn")
+    this.depth++;
+    for (const t of this.triggers) t.handle(e);
+    this.depth--;
   }
 
-  // Take the events since the last call (used for sound and effects).
+  // Take the events since the last call (used for sound).
   drainEvents() {
     const e = this.events;
     this.events = [];
     return e;
   }
 
+  get ended() {
+    return this.time >= Math.min(this.config.duration, this.endTime ?? Infinity) - 1e-9;
+  }
+
   spawnBall(opts = {}) {
     const { balls: b, world } = this.config;
-    if (this.balls.filter((x) => !x.escaped).length >= world.maxBalls) return null;
+    if (this.liveBalls().length >= world.maxBalls) return null;
     const rng = this.rng;
     const c = this.boundary.center;
     const r = opts.r ?? b.radius;
@@ -84,20 +117,67 @@ export class Sim {
     return ball;
   }
 
-  step(dt) {
-    const { world } = this.config;
-    const n = world.substeps;
-    const h = dt / n;
-    for (let s = 0; s < n; s++) this.substep(h);
-    for (const rule of this.rules) rule.onStep?.(dt);
-    this.time += dt;
+  // Particles for explosions. They only look nice; they never touch anything.
+  burst(x, y, hue, { particles, power, size, life }) {
+    for (let i = 0; i < particles; i++) {
+      const a = this.rng.angle();
+      const s = power * this.rng.range(0.3, 1);
+      this.particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        r: size * this.rng.range(0.5, 1.2), hue: hue + this.rng.range(-25, 25),
+        life, age: 0,
+      });
+    }
+  }
 
-    // Remove escaped balls that have left the screen.
+  // Fill in {balls}, {time}, ... with the current values.
+  formatText(text) {
+    return String(text ?? '')
+      .replaceAll('{balls}', this.stats.balls)
+      .replaceAll('{escapes}', this.stats.escapes)
+      .replaceAll('{bounces}', this.stats.bounces)
+      .replaceAll('{corners}', this.stats.corners)
+      .replaceAll('{time}', this.time.toFixed(1));
+  }
+
+  showMessage(p) {
+    this.messages.push({ ...p, at: this.time });
+  }
+
+  step(dt) {
+    if (this.slowUntil && this.time >= this.slowUntil) {
+      this.timeScale = 1;
+      this.slowUntil = 0;
+    }
+    if (!this.frozen) {
+      const physDt = dt * this.timeScale;
+      const n = this.config.world.substeps;
+      for (let s = 0; s < n; s++) this.substep(physDt / n);
+      this.stepParticles(physDt);
+    }
+    this.time += dt;
+    for (const t of this.triggers) t.tick(dt);
+
+    // Remove popped balls and escaped balls that have left the screen.
     const pad = 300;
     this.balls = this.balls.filter(
       (b) => !b.dead && !(b.escaped && (b.x < -pad || b.x > this.width + pad || b.y < -pad || b.y > this.height + pad)),
     );
-    this.stats.balls = this.balls.filter((b) => !b.escaped).length;
+    this.messages = this.messages.filter((m) => !m.seconds || this.time < m.at + m.seconds);
+    this.stats.balls = this.liveBalls().length;
+  }
+
+  stepParticles(dt) {
+    const g = this.config.world.gravity * 0.5;
+    for (const p of this.particles) {
+      p.vy += g * dt;
+      p.vx *= 1 - 1.5 * dt;
+      p.vy *= 1 - 1.5 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.age += dt;
+    }
+    this.particles = this.particles.filter((p) => p.age < p.life);
   }
 
   substep(h) {
@@ -119,32 +199,28 @@ export class Sim {
       ball.age += h;
     }
 
-    if (this.config.balls.contact !== 'pass through') {
-      this.collideBalls(world.restitution);
-      if (this.balls.some((b) => b.dead)) this.balls = this.balls.filter((b) => !b.dead);
-    }
+    if (this.config.balls.contact !== 'pass through') this.collideBalls(world.restitution);
 
     // Copy, because rules may spawn balls while we loop.
     for (const ball of this.balls.slice()) {
-      if (ball.escaped) continue;
+      if (ball.escaped || ball.dead) continue;
       if (this.boundary.collide(ball, world.restitution)) {
         ball.bounces++;
         this.stats.bounces++;
         this.emit({ type: 'bounce', ball });
-        for (const rule of this.rules) rule.onBounce?.(ball);
       }
-      if (this.boundary.isEscaped(ball)) {
+      if (!ball.dead && this.boundary.isEscaped(ball)) {
         ball.escaped = true;
         this.stats.escapes++;
         this.emit({ type: 'escape', ball });
-        for (const rule of this.rules) rule.onEscape?.(ball);
       }
     }
+    if (this.balls.some((b) => b.dead)) this.balls = this.balls.filter((b) => !b.dead);
   }
 
-  // Ball-to-ball collisions using a grid so hundreds of balls stay fast.
+  // Ball-to-ball contact using a grid so hundreds of balls stay fast.
   collideBalls(restitution) {
-    const live = this.balls.filter((b) => !b.escaped);
+    const live = this.liveBalls();
     if (live.length < 2) return;
     let maxR = 0;
     for (const b of live) maxR = Math.max(maxR, b.r);
@@ -196,7 +272,6 @@ export class Sim {
         small.dead = true;
         this.emit({ type: 'pop', ball: small, other: big });
       }
-      for (const rule of this.rules) rule.onHit?.(a, b);
       return;
     }
 
@@ -215,6 +290,5 @@ export class Sim {
     b.vx += (j / mb) * nx;
     b.vy += (j / mb) * ny;
     this.emit({ type: 'hit', ball: a, other: b });
-    for (const rule of this.rules) rule.onHit?.(a, b);
   }
 }

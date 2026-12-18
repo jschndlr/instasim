@@ -59,11 +59,15 @@ input[type='color'] { width: 44px; height: 26px; padding: 0; border: 1px solid v
 .lock.on { opacity: 1; }
 
 .rule { background: #1c1f2a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
-.rule-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; }
-.rule-head span { flex: 1; }
-.rule-head button { padding: 2px 8px; }
-.add-rule { display: flex; gap: 6px; margin-top: 6px; }
-.add-rule select { flex: 1; }
+.rule-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-weight: 600; }
+.rule-head select { flex: 1; min-width: 0; font-weight: 600; }
+.rule-head button, .action-head button { padding: 2px 8px; }
+.action { border-left: 2px solid var(--accent); margin: 8px 0 4px 4px; padding: 2px 0 2px 8px; }
+.action-head { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #ffd0e4; }
+.action-head span { flex: 1; }
+.action .row { grid-template-columns: 118px 1fr 26px; }
+.add-row { display: flex; gap: 6px; margin-top: 6px; }
+.add-row select { flex: 1; }
 
 #export-status[hidden] { display: none; }
 #export-status { background: #1c1f2a; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }

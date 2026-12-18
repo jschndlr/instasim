@@ -40,8 +40,17 @@ export class SoundDesigner {
   notesFor(events, rng) {
     const s = this.s;
     const out = [];
+    const fromRules = []; // sounds asked for by rules always play
     let bounceCount = 0;
     for (const e of events) {
+      if (e.type === 'sound') {
+        fromRules.push({ type: e.sound, freq: midiToFreq(this.rootMidi + e.note), gain: 1 });
+        continue;
+      }
+      if (e.type === 'explode') {
+        if (fromRules.filter((n) => n.type === 'boom').length < 2) fromRules.push({ type: 'boom', freq: 110, gain: 1 });
+        continue;
+      }
       if (e.type === 'bounce' && s.bounceSound !== 'off') {
         if (bounceCount++ >= s.maxNotesPerFrame) continue;
         let midi;
@@ -72,7 +81,7 @@ export class SoundDesigner {
         out.push({ type: s.escapeSound, freq: midiToFreq(this.rootMidi + 24), gain: 0.8 });
       }
     }
-    return out.slice(0, s.maxNotesPerFrame + 2);
+    return [...fromRules, ...out.slice(0, s.maxNotesPerFrame + 2)];
   }
 }
 
@@ -136,6 +145,32 @@ export function playNote(ac, dest, time, note, volume) {
         o.connect(gi); o.start(t); o.stop(t + 0.65);
       });
       g.gain.value = 1;
+      break;
+    }
+    case 'boom': {
+      // Low thump plus a burst of filtered noise.
+      const o = osc('sine', note.freq);
+      o.frequency.exponentialRampToValueAtTime(35, time + 0.4);
+      g.gain.setValueAtTime(v * 1.6, time);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.6);
+      o.connect(g); o.start(time); o.stop(time + 0.65);
+      const len = Math.floor(ac.sampleRate * 0.4);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      let seed = 12345;
+      for (let i = 0; i < len; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        data[i] = ((seed / 0x7fffffff) * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1200;
+      const ng = ac.createGain();
+      ng.gain.value = v * 1.2;
+      src.connect(lp); lp.connect(ng); ng.connect(dest);
+      src.start(time);
       break;
     }
     case 'pop': {

@@ -64,11 +64,90 @@ export class Renderer {
       }
     }
 
-    ctx.fillStyle = v.background;
+    for (const p of sim.particles) {
+      const fade = 1 - p.age / p.life;
+      tctx.globalAlpha = Math.max(0, fade);
+      tctx.fillStyle = ballColor({ hue: p.hue, sat: 90, light: 65 });
+      tctx.beginPath();
+      tctx.arc(p.x, p.y, p.r * (0.4 + 0.6 * fade), 0, Math.PI * 2);
+      tctx.fill();
+    }
+    tctx.globalAlpha = 1;
+
+    ctx.fillStyle = sim.background ?? v.background;
     ctx.fillRect(0, 0, W, H);
     ctx.drawImage(this.trail, 0, 0);
     sim.boundary.draw(ctx, v);
+    if (sim.flash) {
+      const k = 1 - (sim.time - sim.flash.at) / sim.flash.seconds;
+      if (k > 0) {
+        ctx.save();
+        ctx.globalAlpha = k * 0.85;
+        ctx.fillStyle = sim.flash.color;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    }
     this.drawText(sim);
+    this.drawMessages(sim);
+    this.drawEndScreen(sim);
+  }
+
+  fill(sim, text) {
+    return sim.formatText(text);
+  }
+
+  drawMessages(sim) {
+    const { ctx } = this;
+    const W = this.canvas.width, H = this.canvas.height;
+    for (const m of sim.messages) {
+      const t = sim.time - m.at;
+      // Pop in: overshoot a little, then settle.
+      const scale = m.pop ? (t < 0.25 ? easeOutBack(t / 0.25) : 1) : 1;
+      const fade = m.seconds ? Math.min(1, (m.at + m.seconds - sim.time) / 0.3) : 1;
+      const y = m.position === 'top' ? H * 0.2 : m.position === 'bottom' ? H * 0.8 : H / 2;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.translate(W / 2, y);
+      ctx.scale(scale, scale);
+      ctx.font = font(m.size);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(4, m.size / 10);
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillStyle = m.color;
+      ctx.lineJoin = 'round';
+      wrapText(ctx, this.fill(sim, m.text), 0, 0, W - 100, m.size * 1.1, true);
+      ctx.restore();
+    }
+  }
+
+  drawEndScreen(sim) {
+    const e = sim.endScreen;
+    if (!e) return;
+    const { ctx } = this;
+    const W = this.canvas.width, H = this.canvas.height;
+    const t = Math.min(1, (sim.time - e.at) / 0.4);
+    ctx.save();
+    ctx.fillStyle = `rgba(0,0,0,${e.dim * t})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = t;
+    ctx.translate(W / 2, H / 2);
+    const s = easeOutBack(t);
+    ctx.scale(s, s);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = font(e.size);
+    ctx.fillStyle = e.color;
+    ctx.lineWidth = Math.max(4, e.size / 10);
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineJoin = 'round';
+    wrapText(ctx, this.fill(sim, e.text), 0, -e.size * 0.3, W - 100, e.size * 1.1, true);
+    if (e.subtext) {
+      ctx.font = font(Math.round(e.size * 0.4));
+      wrapText(ctx, this.fill(sim, e.subtext), 0, e.size * 1.1, W - 100, e.size * 0.5, true);
+    }
+    ctx.restore();
   }
 
   drawText(sim) {
@@ -81,18 +160,14 @@ export class Renderer {
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.6)';
     ctx.shadowBlur = 12;
-    const font = (size) => `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-    if (v.title) {
+    const title = sim.titleText ?? v.title;
+    const counter = sim.counterText ?? v.counter;
+    if (title) {
       ctx.font = font(v.textSize);
-      wrapText(ctx, v.title, W / 2, 260, W - 120, v.textSize * 1.15);
+      wrapText(ctx, this.fill(sim, title), W / 2, 260, W - 120, v.textSize * 1.15);
     }
-    if (v.counter) {
-      const text = v.counter
-        .replaceAll('{balls}', sim.stats.balls)
-        .replaceAll('{escapes}', sim.stats.escapes)
-        .replaceAll('{bounces}', sim.stats.bounces)
-        .replaceAll('{corners}', sim.stats.corners)
-        .replaceAll('{time}', sim.time.toFixed(1));
+    if (counter) {
+      const text = this.fill(sim, counter);
       ctx.font = font(Math.round(v.textSize * 0.85));
       ctx.fillText(text, W / 2, this.canvas.height - 300);
     }
@@ -100,7 +175,14 @@ export class Renderer {
   }
 }
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+const font = (size) => `800 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+function easeOutBack(t) {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, outline = false) {
   const words = text.split(' ');
   const lines = [];
   let line = '';
@@ -112,5 +194,9 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     } else line = test;
   }
   lines.push(line);
-  lines.forEach((l, i) => ctx.fillText(l, x, y + (i - (lines.length - 1) / 2) * lineHeight));
+  lines.forEach((l, i) => {
+    const ly = y + (i - (lines.length - 1) / 2) * lineHeight;
+    if (outline) ctx.strokeText(l, x, ly);
+    ctx.fillText(l, x, ly);
+  });
 }

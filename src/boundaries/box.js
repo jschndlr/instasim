@@ -4,18 +4,23 @@ export default {
   id: 'box',
   label: 'Screen box (no exit)',
   params: {
-    margin: { type: 'number', label: 'Margin', min: 0, max: 300, step: 1, default: 60 },
+    width: { type: 'number', label: 'Width', min: 100, max: 1080, step: 1, default: 960 },
+    height: { type: 'number', label: 'Height', min: 100, max: 1920, step: 1, default: 1800 },
+    offsetX: { type: 'number', label: 'Move left / right', min: -500, max: 500, step: 1, noRandom: true, default: 0 },
+    offsetY: { type: 'number', label: 'Move up / down', min: -900, max: 900, step: 1, noRandom: true, default: 0 },
     thickness: { type: 'number', label: 'Thickness', min: 0, max: 40, step: 1, default: 10 },
     color: { type: 'color', label: 'Color', default: '#ffffff' },
     cornerWindow: { type: 'number', label: 'Corner hit window (s)', min: 0, max: 0.5, step: 0.01, noRandom: true, default: 0.08 },
   },
 
   create(p, sim) {
+    // The box's outer edge is width x height, centered on screen (plus the offsets).
     const half = p.thickness / 2;
-    const left = p.margin + half, right = sim.width - p.margin - half;
-    const top = p.margin + half, bottom = sim.height - p.margin - half;
+    const cx = sim.width / 2 + p.offsetX, cy = sim.height / 2 + p.offsetY;
+    const left = cx - p.width / 2 + p.thickness, right = cx + p.width / 2 - p.thickness;
+    const top = cy - p.height / 2 + p.thickness, bottom = cy + p.height / 2 - p.thickness;
     return {
-      center: { x: sim.width / 2, y: sim.height / 2 },
+      center: { x: cx, y: cy },
       innerRadius: Math.min(right - left, bottom - top) / 2,
       update() {},
       // Uses a rectangle hitbox (r wide by r * aspect tall, from the center), so sprites like a
@@ -48,7 +53,7 @@ export default {
           ctx.shadowColor = p.color;
           ctx.shadowBlur = visuals.glow;
         }
-        ctx.strokeRect(p.margin, p.margin, sim.width - 2 * p.margin, sim.height - 2 * p.margin);
+        ctx.strokeRect(cx - p.width / 2 + half, cy - p.height / 2 + half, p.width - p.thickness, p.height - p.thickness);
         ctx.restore();
       },
     };

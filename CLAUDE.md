@@ -3,7 +3,9 @@
 Vanilla JS + Vite browser app. No framework.
 
 - `src/engine/sim.js` is the deterministic physics core. Never use `Math.random` inside the sim, boundaries or rules; use `sim.rng`.
-- Boundaries (`src/boundaries/`) and rules (`src/rules/`) are one file each and registered in that folder's `index.js`. The settings panel is generated from each module's `params`.
+- Rules are "when event → actions". Events and trigger settings: `src/engine/events.js`. Actions (`src/actions/`) and boundaries (`src/boundaries/`) are one file each and registered in that folder's `index.js`. The settings panel is generated from each module's `params`.
+- Old configs (single-type rules, box margin) are converted in `normalizeConfig` (`src/engine/schema.js`); keep that working.
+- Rule templates for the + Add rule menu: `src/presets/ruleTemplates.js`.
 - Shared settings (physics, balls, look, sound) live in `src/engine/schema.js`.
 - Built-in presets: `src/presets/builtin.js`.
 - Export (`src/engine/export.js`) runs the sim twice: once to collect notes for the audio, once to render frames. Uses mediabunny (H.264 + AAC MP4).

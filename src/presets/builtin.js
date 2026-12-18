@@ -1,4 +1,5 @@
 // Starter presets. Anything not listed falls back to the defaults in each file's params.
+// A rule is: when <event>, run <actions>. See src/engine/events.js and src/actions/.
 export const builtinPresets = [
   {
     name: 'Corner hit',
@@ -6,9 +7,20 @@ export const builtinPresets = [
     duration: 30,
     world: { gravity: 0, restitution: 1, drag: 0 },
     balls: { count: 1, radius: 220, speed: 520, look: 'sprite', sprite: 'builtin:retroLogo', spriteAspect: 184 / 569, spriteTint: true },
-    boundary: { type: 'box', margin: 0, thickness: 0 },
-    rules: [{ type: 'hueOnBounce', degrees: 67 }],
-    visuals: { background: '#000000', trail: 0, glow: 0, title: 'Will it hit the corner?', counter: 'Corner hits: {corners}' },
+    boundary: { type: 'box', width: 1080, height: 1920, thickness: 0 },
+    rules: [
+      { when: 'bounce', actions: [{ type: 'color', mode: 'shift hue', degrees: 67 }] },
+      {
+        when: 'corner',
+        once: true,
+        actions: [
+          { type: 'explode', remove: false, particles: 80, power: 1200 },
+          { type: 'background', mode: 'flash', color: '#ffffff', seconds: 0.3 },
+          { type: 'endScreen', text: 'IT HIT THE CORNER!', subtext: 'after {time} seconds', freeze: false, dim: 0.5, endAfter: 3 },
+        ],
+      },
+    ],
+    visuals: { background: '#000000', trail: 0, glow: 0, title: 'Will it hit the corner?', counter: 'Wall hits: {bounces}' },
     audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5 },
   },
   {
@@ -18,7 +30,7 @@ export const builtinPresets = [
     world: { gravity: 900 },
     balls: { count: 1, radius: 20, speed: 700 },
     boundary: { type: 'ringGap', radius: 420, gapSize: 40, spin: 70 },
-    rules: [{ type: 'spawnOnEscape', count: 3, where: 'center' }],
+    rules: [{ when: 'escape', actions: [{ type: 'spawnBalls', count: 3, where: 'center' }] }],
     visuals: { title: 'Every escape = 3 more balls', counter: 'Balls: {balls}' },
     audio: { bounceSound: 'melody', instrument: 'bell', escapeSound: 'chime' },
   },
@@ -29,7 +41,11 @@ export const builtinPresets = [
     world: { gravity: 1100 },
     balls: { count: 1, radius: 16, speed: 900, colorMode: 'single', color: '#ffffff' },
     boundary: { type: 'nestedRings', count: 10, innerRadius: 110, spacing: 36, gapSize: 50, spin: 50, spinStep: 6, breakOnPass: true },
-    rules: [{ type: 'speedOnBounce', factor: 1.005 }],
+    rules: [
+      { when: 'bounce', actions: [{ type: 'speed', factor: 1.005 }] },
+      { when: 'ringBreak', actions: [{ type: 'explode', remove: false, particles: 25, power: 600 }] },
+      { when: 'escape', once: true, actions: [{ type: 'endScreen', text: 'FREE!', subtext: 'escaped in {time}s', endAfter: 3 }] },
+    ],
     visuals: { title: 'Can the ball break out?', counter: '{time}s', trail: 0.85 },
     audio: { bounceSound: 'melody', instrument: 'marimba', scale: 'minor pentatonic', escapeSound: 'pop' },
   },
@@ -40,7 +56,7 @@ export const builtinPresets = [
     world: { gravity: 1200 },
     balls: { count: 1, radius: 14, speed: 800 },
     boundary: { type: 'polygon', sides: 6, gapSize: 0, spin: 30, color: '#ffd23f' },
-    rules: [{ type: 'sizeOnBounce', amount: 2.5, maxRadius: 330 }, { type: 'hueOnBounce', degrees: 12 }],
+    rules: [{ when: 'bounce', actions: [{ type: 'grow', amount: 2.5, maxRadius: 330 }, { type: 'color', degrees: 12 }] }],
     visuals: { title: 'The ball grows every bounce', counter: 'Bounces: {bounces}', trail: 0.4 },
     audio: { bounceSound: 'by size', instrument: 'pluck' },
   },
@@ -50,8 +66,8 @@ export const builtinPresets = [
     duration: 25,
     world: { gravity: 0, maxBalls: 500 },
     balls: { count: 1, radius: 60, speed: 900 },
-    boundary: { type: 'box', margin: 60 },
-    rules: [{ type: 'splitOnBounce', everyN: 2, pieces: 2, shrink: 80, minRadius: 7 }],
+    boundary: { type: 'box', width: 1000, height: 1840 },
+    rules: [{ when: 'bounce', every: 2, countPer: 'per ball', actions: [{ type: 'split', pieces: 2, shrink: 80, minRadius: 7 }] }],
     visuals: { title: 'Splits on every 2nd bounce', counter: 'Balls: {balls}', trail: 0.6, glow: 10 },
     audio: { bounceSound: 'random', instrument: 'beep', maxNotesPerFrame: 2, volume: 0.4 },
   },
@@ -62,7 +78,7 @@ export const builtinPresets = [
     world: { gravity: 1000 },
     balls: { count: 1, radius: 30, speed: 600, colorMode: 'single', color: '#46e0a0' },
     boundary: { type: 'ringGap', radius: 440, gapSize: 0, spin: 0 },
-    rules: [{ type: 'sizeOnBounce', amount: 1, maxRadius: 250 }],
+    rules: [{ when: 'bounce', actions: [{ type: 'grow', amount: 1, maxRadius: 250 }] }],
     visuals: { title: 'Every bounce plays a note', counter: '' },
     audio: { bounceSound: 'custom notes', instrument: 'bell', escapeSound: 'off' },
   },

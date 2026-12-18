@@ -35,19 +35,30 @@ That opens the editor in your browser. Use a recent Chrome, Edge or Safari (expo
 | Ring with gap | One spinning ring with an opening. Balls that leave through the gap "escape". |
 | Nested rings | Several rings with offset gaps, each spinning; optionally a ring breaks once a ball gets past it. |
 | Spinning polygon | Any regular polygon, with an optional gap in one side. |
-| Screen box | Walls around the screen, no exit. Counts corner hits. |
+| Screen box | A rectangle with no exit: set its width, height and position. Counts corner hits. |
 
-**Rules** (`src/rules/`)
+**Rules**: every rule is *When [event] → do [actions]*. One event can run any number of actions, and
+the **+ Add rule…** menu has ready-made combos to start from.
 
-| Rule | What it does |
+| Events (`src/engine/events.js`) | |
 | --- | --- |
-| Spawn balls on escape | When a ball escapes, N new balls appear (the "1 escapes, 3 spawn" reel). |
-| Grow on bounce | Ball grows (or shrinks) on each wall hit. |
-| Speed up on bounce | Multiplies speed on each wall hit. |
-| Change color on bounce | Shifts the ball's hue on each wall hit. |
-| Split on bounce | Every N bounces the ball splits into pieces. |
-| Gap changes on escape | The boundary's gap widens or narrows each escape. |
-| Spawn on a timer | Drops in a new ball every few seconds. |
+| Ball hits a wall / a corner / escapes | Corners are counted in the screen box. |
+| Balls touch, a ring breaks, a ball spawns | |
+| Video starts, every few seconds, at a set time, ball count reaches N | |
+
+Each rule can also fire only every Nth time (counted overall or per ball), or only the first time.
+
+| Actions (`src/actions/`) | |
+| --- | --- |
+| Spawn balls, grow / shrink, change speed, change color, split, remove ball | Ball actions apply to the ball from the event, or to all balls. |
+| Explode | Particle burst with a boom; optionally removes the ball. |
+| Show message | Pop-up text, e.g. `CORNER!`, for a few seconds or for good. |
+| Change title / counter | Swap the top or bottom text. |
+| End screen | Dims the scene, shows big text, optionally freezes, and can end the video N seconds later (the export gets shorter too). |
+| Change background, slow motion, play sound, change gap size | |
+
+Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}` and `{time}`. In messages and end
+screens they show the value at the moment the event happened.
 
 **Sprites** (Balls section): set *Draw balls as* to *sprite* to draw each ball as an image, either the built-in retro logo (an original design) or your own upload (PNG with transparency works best; it's shrunk to 512px and saved inside the preset). *Tint sprite with ball color* recolors it, so rules like *Change color on bounce* still work. The ball's radius is half the sprite's width. In the screen box the hitbox is a rectangle matching the image, so edges and corners line up; other boundaries still use a circle. The box counts corner hits for the `{corners}` counter.
 
@@ -56,34 +67,32 @@ That opens the editor in your browser. Use a recent Chrome, Edge or Safari (expo
 **Sound**: each bounce plays a note, either walking a scale, following your own note list
 (e.g. `E5 D5 C5 D5 E5 E5 E5`), pitched by ball size, or random. Escapes play a chime or pop.
 
-## Adding a rule
+## Adding an action
 
-Create a file in `src/rules/`, then add it to `src/rules/index.js`. The panel builds its controls from `params`.
+Create a file in `src/actions/`, then add it to `src/actions/index.js`. The panel builds its controls from `params`.
 
 ```js
-// src/rules/bounceLimit.js
+// src/actions/shake.js
 export default {
-  id: 'bounceLimit',
-  label: 'Pop after N bounces',
+  id: 'shake',
+  label: 'Nudge sideways',
+  perBall: true, // acts on the ball from the event (or all balls)
   params: {
-    n: { type: 'number', label: 'Bounces', min: 1, max: 50, step: 1, default: 10 },
+    amount: { type: 'number', label: 'Amount', min: 0, max: 1000, step: 10, default: 300 },
   },
-  create(p, sim) {
-    return {
-      onBounce(ball) {
-        if (ball.bounces >= p.n) ball.escaped = true; // leaves the play area
-      },
-    };
+  run(p, { sim, ball, event }) {
+    ball.vx += sim.rng.range(-p.amount, p.amount);
   },
 };
 ```
 
-Hooks: `onBounce(ball)`, `onEscape(ball)`, `onHit(a, b)` (ball-to-ball), `onStep(dt)`.
 Use `sim.spawnBall({...})`, `sim.emit({type})` and `sim.rng` (never `Math.random`, so seeds stay repeatable).
-Boundaries work the same way; see `src/boundaries/ringGap.js`.
+New events are emitted with `sim.emit({ type, ball })` and listed in `src/engine/events.js`.
+Boundaries work like actions; see `src/boundaries/ringGap.js`.
 
 Param types: `number` (`min`, `max`, `step`), `color`, `select` (`options`), `bool`, `text`.
-Add `noRandom: true` to keep a setting out of Randomize, or `randomMin`/`randomMax` to narrow it.
+Add `noRandom: true` to keep a setting out of Randomize, `randomMin`/`randomMax` to narrow it, or
+`showIf: (settings) => ...` to only show it when it applies.
 
 ## Tests
 

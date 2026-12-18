@@ -1,3 +1,5 @@
+import { triggerParams, targetParam } from './events.js';
+
 // Settings that every simulation has, grouped into panel sections.
 // Boundaries and rules declare their own settings in their files.
 export const sections = {
@@ -67,7 +69,46 @@ export function defaultsFor(params) {
 }
 
 // Fill in any settings missing from a saved config, so old presets keep working.
-export function normalizeConfig(cfg, boundaries, rules) {
+// Rules from before events existed were a single fixed "when + do" each. Convert them.
+const OLD_RULES = {
+  spawnOnEscape: (r) => ({ when: 'escape', actions: [{ type: 'spawnBalls', count: r.count, where: r.where, inheritColor: r.inheritColor }] }),
+  sizeOnBounce: (r) => ({ when: 'bounce', actions: [{ type: 'grow', amount: r.amount, minRadius: r.minRadius, maxRadius: r.maxRadius }] }),
+  speedOnBounce: (r) => ({ when: 'bounce', actions: [{ type: 'speed', factor: r.factor }] }),
+  hueOnBounce: (r) => ({ when: 'bounce', actions: [{ type: 'color', mode: 'shift hue', degrees: r.degrees }] }),
+  splitOnBounce: (r) => ({ when: 'bounce', every: r.everyN, countPer: 'per ball', actions: [{ type: 'split', pieces: r.pieces, shrink: r.shrink, minRadius: r.minRadius }] }),
+  gapOnEscape: (r) => ({ when: 'escape', actions: [{ type: 'gap', amount: r.amount }] }),
+  spawnTimer: (r) => ({ when: 'timer', interval: r.every, actions: [{ type: 'spawnBalls', count: 1, where: r.where }] }),
+};
+
+const strip = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+export function normalizeRule(rule, actions) {
+  let r = rule;
+  if (OLD_RULES[r.type]) r = { enabled: r.enabled, ...OLD_RULES[r.type](r) };
+  r = strip(r);
+  return {
+    enabled: true,
+    when: 'bounce',
+    ...defaultsFor(triggerParams),
+    ...r,
+    actions: (r.actions ?? [])
+      .filter((a) => actions[a.type])
+      .map((a) => normalizeAction(strip(a), actions)),
+  };
+}
+
+export function normalizeAction(a, actions) {
+  const def = actions[a.type];
+  return {
+    enabled: true,
+    ...(def.perBall ? { target: targetParam.default } : {}),
+    ...defaultsFor(def.params),
+    ...a,
+  };
+}
+
+// Fill in any settings missing from a saved config, so old presets keep working.
+export function normalizeConfig(cfg, boundaries, actions) {
   const out = {
     name: cfg.name ?? 'Untitled',
     seed: cfg.seed ?? 1,
@@ -79,10 +120,17 @@ export function normalizeConfig(cfg, boundaries, rules) {
   // Older configs had a single on/off switch for ball collisions.
   if (cfg.world?.ballCollisions && !cfg.balls?.contact) out.balls.contact = 'bounce';
   delete out.world.ballCollisions;
+
   const bType = boundaries[cfg.boundary?.type] ? cfg.boundary.type : 'ringGap';
-  out.boundary = { type: bType, ...defaultsFor(boundaries[bType].params), ...(cfg.boundary ?? {}), type: bType };
-  out.rules = (cfg.rules ?? [])
-    .filter((r) => rules[r.type])
-    .map((r) => ({ enabled: true, ...defaultsFor(rules[r.type].params), ...r }));
+  const bCfg = { ...(cfg.boundary ?? {}) };
+  // Older screen boxes were sized by a margin from the screen edge.
+  if (bType === 'box' && bCfg.margin !== undefined && bCfg.width === undefined) {
+    const th = bCfg.thickness ?? 10;
+    bCfg.width = 1080 - 2 * bCfg.margin + th;
+    bCfg.height = 1920 - 2 * bCfg.margin + th;
+  }
+  delete bCfg.margin;
+  out.boundary = { type: bType, ...defaultsFor(boundaries[bType].params), ...bCfg, type: bType };
+  out.rules = (cfg.rules ?? []).map((r) => normalizeRule(r, actions));
   return out;
 }

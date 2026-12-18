@@ -1,0 +1,32 @@
+// Ready-made rules for the "+ Add rule" menu. They're ordinary rules; edit them freely after adding.
+export const ruleTemplates = [
+  { label: 'Empty rule', rule: { when: 'bounce', actions: [] } },
+  { label: 'Escape → spawn 3 balls', rule: { when: 'escape', actions: [{ type: 'spawnBalls', count: 3 }] } },
+  { label: 'Wall hit → grow', rule: { when: 'bounce', actions: [{ type: 'grow', amount: 2 }] } },
+  { label: 'Wall hit → speed up', rule: { when: 'bounce', actions: [{ type: 'speed', factor: 1.03 }] } },
+  { label: 'Wall hit → change color', rule: { when: 'bounce', actions: [{ type: 'color', degrees: 40 }] } },
+  { label: 'Every 4th wall hit → split', rule: { when: 'bounce', every: 4, countPer: 'per ball', actions: [{ type: 'split' }] } },
+  { label: 'Escape → gap shrinks', rule: { when: 'escape', actions: [{ type: 'gap', amount: -2 }] } },
+  { label: 'Every second → spawn a ball', rule: { when: 'timer', interval: 1, actions: [{ type: 'spawnBalls', count: 1 }] } },
+  {
+    label: 'Corner → explode + message + slow-mo',
+    rule: {
+      when: 'corner',
+      actions: [
+        { type: 'explode', remove: false },
+        { type: 'message', text: 'CORNER!' },
+        { type: 'slowMotion', speed: 0.25, seconds: 1 },
+        { type: 'background', mode: 'flash' },
+      ],
+    },
+  },
+  {
+    label: 'First corner → end screen',
+    rule: { when: 'corner', once: true, actions: [{ type: 'endScreen', text: 'IT HIT THE CORNER!' }] },
+  },
+  {
+    label: '500 balls → end screen',
+    rule: { when: 'ballCount', threshold: 500, actions: [{ type: 'endScreen', text: '{balls} BALLS!', subtext: 'in {time} seconds' }] },
+  },
+  { label: 'Touch → pop both with explosion', rule: { when: 'touch', actions: [{ type: 'explode', target: 'that ball', particles: 20 }] } },
+];

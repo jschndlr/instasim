@@ -4,7 +4,8 @@ import { SoundDesigner, playNote, createMaster } from './engine/audio.js';
 import { sections, normalizeConfig, defaultsFor } from './engine/schema.js';
 import { createRng } from './engine/rng.js';
 import { boundaries } from './boundaries/index.js';
-import { rules } from './rules/index.js';
+import { actions } from './actions/index.js';
+import { renderRules } from './ui/rulesPanel.js';
 import { allPresets, loadUserPresets, saveUserPresets } from './presets/store.js';
 import { control, randomValue } from './ui/controls.js';
 import { loadSprite } from './engine/sprites.js';
@@ -35,7 +36,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // ---------- simulation lifecycle ----------
 
 function restart() {
-  state.sim = new Sim(state.config, boundaries, rules);
+  state.sim = new Sim(state.config, boundaries, actions);
   resetSound();
   renderer.reset();
   renderer.draw(state.sim);
@@ -78,7 +79,7 @@ function frame(now) {
       }
       acc -= 1 / FPS;
       steps++;
-      if (state.sim.time >= state.config.duration) {
+      if (state.sim.ended) {
         if ($('loop').checked) restart();
         else setPlaying(false);
         break;
@@ -193,64 +194,14 @@ function renderPanel() {
 
   // Rules
   const rl = section('Rules');
-  cfg.rules.forEach((rule, i) => {
-    const def = rules[rule.type];
-    const card = document.createElement('div');
-    card.className = 'rule';
-    const head = document.createElement('div');
-    head.className = 'rule-head';
-    const en = document.createElement('input');
-    en.type = 'checkbox';
-    en.checked = rule.enabled !== false;
-    en.title = 'Turn this rule on or off';
-    en.addEventListener('change', () => {
-      rule.enabled = en.checked;
+  renderRules(rl, cfg, actions, {
+    lockOpts,
+    changed: ({ rerender } = {}) => {
       markDirty();
       restart();
-    });
-    const name = document.createElement('span');
-    name.textContent = def.label;
-    const rm = document.createElement('button');
-    rm.textContent = '✕';
-    rm.title = 'Remove rule';
-    rm.addEventListener('click', () => {
-      cfg.rules.splice(i, 1);
-      markDirty();
-      restart();
-      renderPanel();
-    });
-    head.append(en, name, rm);
-    card.append(head);
-    for (const [k, pdef] of Object.entries(def.params)) {
-      card.append(
-        control(k, pdef, rule[k], (v) => {
-          rule[k] = v;
-          markDirty();
-          restart();
-        }, lockOpts(`rules.${i}.${k}`)),
-      );
-    }
-    rl.append(card);
+      if (rerender) renderPanel();
+    },
   });
-  const addRow = document.createElement('div');
-  addRow.className = 'add-rule';
-  const pick = document.createElement('select');
-  for (const r of Object.values(rules)) {
-    const o = document.createElement('option');
-    o.value = r.id;
-    o.textContent = r.label;
-    pick.append(o);
-  }
-  const addBtn = document.createElement('button');
-  addBtn.textContent = '+ Add rule';
-  addBtn.addEventListener('click', () => {
-    cfg.rules.push({ type: pick.value, enabled: true, ...defaultsFor(rules[pick.value].params) });
-    markDirty();
-    restart();
-    renderPanel();
-  });
-  addRow.append(pick, addBtn);
-  rl.append(addRow);
   add('rules', rl);
 
   // Shared sections
@@ -279,7 +230,7 @@ function refreshPresetSelect() {
 }
 
 function loadConfig(raw, presetName) {
-  state.config = normalizeConfig(clone(raw), boundaries, rules);
+  state.config = normalizeConfig(clone(raw), boundaries, actions);
   state.presetName = presetName;
   state.locks.clear();
   setDirty(false);
@@ -340,7 +291,9 @@ function randomize() {
     }
   };
   roll(cfg.boundary, boundaries[cfg.boundary.type].params, 'boundary');
-  cfg.rules.forEach((r, i) => roll(r, rules[r.type].params, `rules.${i}`));
+  cfg.rules.forEach((r, i) =>
+    r.actions.forEach((a, j) => roll(a, actions[a.type].params, `rules.${i}.actions.${j}`)),
+  );
   roll(cfg.balls, sections.balls.params, 'balls');
   roll(cfg.world, sections.world.params, 'world');
   roll(cfg.visuals, sections.visuals.params, 'visuals');
@@ -364,7 +317,7 @@ async function doExport() {
   $('export-cancel').onclick = () => (cancelled = true);
   try {
     const { exportMp4 } = await import('./engine/export.js');
-    const blob = await exportMp4(clone(state.config), boundaries, rules, {
+    const blob = await exportMp4(clone(state.config), boundaries, actions, {
       onProgress: (p, label) => {
         $('export-label').textContent = `${label}… ${Math.round(p * 100)}%`;
         $('export-bar').style.width = `${p * 100}%`;
@@ -394,7 +347,7 @@ async function doExport() {
 // ---------- wiring ----------
 
 $('play').addEventListener('click', () => {
-  if (!state.playing && state.sim.time >= state.config.duration) restart();
+  if (!state.playing && state.sim.ended) restart();
   setPlaying(!state.playing);
 });
 $('restart').addEventListener('click', () => {

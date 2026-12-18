@@ -275,3 +275,31 @@ test('solid objects bounce balls', () => {
   const { sim } = run(cfg, 6);
   for (const b of sim.balls) assert.ok(b.y < 1300, `ball stayed above the floor (y=${b.y})`);
 });
+
+test('race to the goal: first ball in is the {winner}, the others explode', () => {
+  const preset = builtinPresets.find((p) => p.name === 'Race to the goal');
+  const { sim, events } = run(preset, 45);
+  const wins = events.filter((e) => e.type === 'win');
+  assert.equal(wins.length, 1, 'only one winner');
+  assert.equal(sim.winner, wins[0].ball);
+  assert.equal(sim.endScreen.text, `${wins[0].ball.name} WINS!`);
+  assert.deepEqual(sim.balls.map((b) => b.name), [wins[0].ball.name], 'only the winner is left');
+  assert.equal(sim.formatText('{winner}'), wins[0].ball.name);
+});
+
+test('winner conditions and "only the first winner counts"', () => {
+  const cfg = {
+    seed: 3,
+    world: { gravity: 0 },
+    balls: { count: 3, speed: 800, spawn: 'random inside' },
+    boundary: { type: 'box', width: 800, height: 800 },
+    rules: [
+      { when: 'bounce', actions: [{ type: 'declareWinner' }] },
+      { when: 'bounce', conditions: [{ what: 'isWinner', op: 'yes' }], actions: [{ type: 'playSound', sound: 'pop' }] },
+    ],
+  };
+  const { sim, events } = run(cfg, 5);
+  assert.equal(events.filter((e) => e.type === 'win').length, 1);
+  const winnerBounces = events.filter((e) => e.type === 'bounce' && e.ball === sim.winner).length;
+  assert.equal(events.filter((e) => e.type === 'sound').length, winnerBounces);
+});

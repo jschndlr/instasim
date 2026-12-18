@@ -21,6 +21,22 @@ export const ruleTemplates = [
     },
   },
   {
+    label: 'First corner → that ball wins',
+    rule: { when: 'corner', once: true, actions: [{ type: 'declareWinner' }] },
+  },
+  {
+    label: 'Win → explode everyone else + "{winner} WINS!"',
+    rule: {
+      when: 'win',
+      once: true,
+      actions: [
+        { type: 'explode', target: 'all other balls', particles: 30 },
+        { type: 'background', mode: 'flash' },
+        { type: 'endScreen', text: '{winner} WINS!', colorFromBall: true, freeze: true, endAfter: 3 },
+      ],
+    },
+  },
+  {
     label: 'First corner → end screen',
     rule: { when: 'corner', once: true, actions: [{ type: 'endScreen', text: 'IT HIT THE CORNER!' }] },
   },

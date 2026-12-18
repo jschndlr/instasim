@@ -45,7 +45,7 @@ export const sections = {
       trail: { type: 'number', label: 'Trails', min: 0, max: 0.98, step: 0.01, randomMax: 0.9, default: 0.75 },
       glow: { type: 'number', label: 'Glow', min: 0, max: 60, step: 1, default: 18 },
       title: { type: 'text', label: 'Title text', default: '1 escapes = 3 more' },
-      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {corners} {time} {leader})', default: 'Balls: {balls}' },
+      counter: { type: 'text', label: 'Counter text ({balls} {escapes} {bounces} {corners} {time} {leader} {winner})', default: 'Balls: {balls}' },
       textSize: { type: 'number', label: 'Text size', min: 20, max: 140, step: 1, noRandom: true, default: 72 },
       textColor: { type: 'color', label: 'Text color', noRandom: true, default: '#ffffff' },
       showNames: { type: 'bool', label: 'Show ball names', noRandom: true, default: true },

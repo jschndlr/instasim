@@ -2,6 +2,36 @@
 // The {name} placeholder is replaced with the new object's (unique) name.
 export const objectTemplates = [
   {
+    label: 'Finish line (first ball across wins)',
+    object: { name: 'Finish', shape: 'line', x: 540, y: 300, length: 500, thickness: 14, solid: false, color: '#ffffff' },
+    rules: [
+      { when: 'object', actions: [{ type: 'declareWinner' }] },
+      {
+        when: 'win',
+        once: true,
+        actions: [
+          { type: 'explode', target: 'all other balls', particles: 30 },
+          { type: 'endScreen', text: '{winner} WINS!', colorFromBall: true, freeze: true, endAfter: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    label: 'Goal circle (first ball in wins)',
+    object: { name: 'Goal', shape: 'circle', x: 540, y: 420, radius: 70, solid: false, color: '#ffd23f' },
+    rules: [
+      { when: 'object', actions: [{ type: 'declareWinner' }] },
+      {
+        when: 'win',
+        once: true,
+        actions: [
+          { type: 'explode', target: 'that ball', remove: false, particles: 80, power: 1200 },
+          { type: 'endScreen', text: '{winner} WINS!', colorFromBall: true, freeze: true, endAfter: 3 },
+        ],
+      },
+    ],
+  },
+  {
     label: 'Kill line (destroys balls)',
     object: { name: 'Kill line', shape: 'line', x: 540, y: 1500, length: 600, thickness: 12, solid: false, color: '#ff4040' },
     rule: { when: 'object', object: '{name}', actions: [{ type: 'explode', remove: true, particles: 25 }] },

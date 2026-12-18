@@ -6,6 +6,7 @@ export const events = {
   escape: { label: 'Ball escapes' },
   touch: { label: 'Balls touch' },
   object: { label: 'Ball hits an object' },
+  win: { label: 'A ball wins' },
   ringBreak: { label: 'A ring breaks' },
   spawn: { label: 'A ball spawns' },
   start: { label: 'Video starts' },
@@ -15,7 +16,7 @@ export const events = {
 };
 
 // Settings every rule has. showIf hides ones that don't apply to the chosen event.
-const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'object', 'ringBreak', 'spawn'];
+const ballEvents = ['bounce', 'corner', 'escape', 'touch', 'object', 'win', 'ringBreak', 'spawn'];
 export const triggerParams = {
   object: { type: 'select', label: 'Which object', options: ['any'], noRandom: true, default: 'any', showIf: (r) => r.when === 'object' },
   interval: { type: 'number', label: 'Every (seconds)', min: 0.1, max: 30, step: 0.1, default: 1, showIf: (r) => r.when === 'timer' },
@@ -28,7 +29,7 @@ export const triggerParams = {
 
 // For actions that act on a ball.
 export const targetParam = {
-  type: 'select', label: 'Apply to', options: ['that ball', 'the other ball', 'all balls'], noRandom: true, default: 'that ball',
+  type: 'select', label: 'Apply to', options: ['that ball', 'the other ball', 'all other balls', 'all balls'], noRandom: true, default: 'that ball',
 };
 
 // "If ..." conditions. A rule runs only when all of its conditions are true.
@@ -43,6 +44,8 @@ export const conditionKinds = {
   corners: { label: 'Ball’s corner hits', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.corners },
   age: { label: 'Ball age (seconds)', ops: NUM_OPS, value: 'number', get: (c) => c.ball?.age },
   name: { label: 'Ball name', ops: ['is', 'is not'], value: 'text', get: (c) => c.ball?.name },
+  isWinner: { label: 'Ball is the winner', ops: ['yes', 'no'], value: null },
+  hasWinner: { label: 'Someone has won', ops: ['yes', 'no'], value: null },
   ballCount: { label: 'Number of balls', ops: NUM_OPS, value: 'number', get: (c) => c.sim.stats.balls },
   time: { label: 'Video time (seconds)', ops: NUM_OPS, value: 'number', get: (c) => c.sim.time },
   chance: { label: 'Random chance (%)', ops: ['≤'], value: 'number', get: (c) => c.sim.rng.next() * 100 },
@@ -74,6 +77,8 @@ export function checkCondition(cond, c) {
     if (cond.op === 'is smaller') return d <= -0.5;
     return Math.abs(d) < 0.5;
   }
+  if (cond.what === 'isWinner') return (!!c.ball && c.sim.winner === c.ball) === (cond.op === 'yes');
+  if (cond.what === 'hasWinner') return !!c.sim.winner === (cond.op === 'yes');
   const v = kind.get(c);
   if (v === undefined || v === null) return false;
   return compare(v, cond.op, kind.value === 'text' ? cond.text : cond.value);
@@ -97,8 +102,10 @@ export function createTrigger(cfg, sim, actionDefs) {
         def.run(a, { sim, ball: who[0].ball, other: who[0].other, event });
         continue;
       }
-      if (a.target === 'all balls' || !who[0].ball) {
-        for (const ball of sim.balls.filter((b) => !b.escaped && !b.dead)) def.run(a, { sim, ball, event });
+      if (a.target === 'all balls' || a.target === 'all other balls' || !who[0].ball) {
+        // "all other balls" leaves out the ball(s) the rule is about, e.g. the winner.
+        const skip = a.target === 'all other balls' ? new Set(who.map((w) => w.ball)) : new Set();
+        for (const ball of sim.balls.filter((b) => !b.escaped && !b.dead && !skip.has(b))) def.run(a, { sim, ball, event });
         continue;
       }
       for (const { ball, other } of who) {

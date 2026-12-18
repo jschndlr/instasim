@@ -60,15 +60,21 @@ the same size bounce off each other instead of one popping.
 
 | Actions (`src/actions/`) | |
 | --- | --- |
-| Spawn balls, grow / shrink, change speed, change color, split, remove ball | Ball actions apply to the ball from the event, or to all balls. |
+| Spawn balls, grow / shrink, change speed, change color, split, remove ball | Ball actions apply to the ball from the event, the other ball (touches), all other balls, or all balls. |
 | Explode | Particle burst with a boom; optionally removes the ball. |
 | Show message | Pop-up text, e.g. `CORNER!`, for a few seconds or for good. |
 | Change title / counter | Swap the top or bottom text. |
 | End screen | Dims the scene, shows big text, optionally freezes, and can end the video N seconds later (the export gets shorter too). |
 | Change background, slow motion, play sound, change gap size | |
 
-Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}`, `{time}`, `{name}` and `{leader}`. In messages and end
+Text can include `{balls}`, `{escapes}`, `{bounces}`, `{corners}`, `{time}`, `{name}`, `{leader}` and `{winner}`. In messages and end
 screens they show the value at the moment the event happened.
+
+**Winners**: the *Declare winner* action makes a ball the winner (only the first one counts, unless you turn
+that off) and fires *A ball wins*. Put what a win does in a *When a ball wins* rule: explode *all other balls*,
+flash, show an end screen with `{winner} WINS!`, anything. `{winner}` works in any text, and conditions can check
+*Ball is the winner* or *Someone has won*. The *Finish line* and *Goal circle* objects come wired up this way,
+and so do the ★ Corner race and ★ Race to the goal presets.
 
 **Objects**: extra lines, circles and boxes you place anywhere. Each one is either solid (balls bounce off
 it) or a see-through zone, can spin, and fires *Ball hits an object* (once per touch) for rules, which can pick the

@@ -37,6 +37,7 @@ export class Sim {
     this.flash = null;
     this.titleText = null;
     this.counterText = null;
+    this.winner = null;
 
     const bDef = boundaries[config.boundary.type];
     this.boundary = bDef.create(config.boundary, this);
@@ -149,6 +150,7 @@ export class Sim {
     return String(text ?? '')
       .replaceAll('{name}', ball?.name || (ball ? `Ball ${ball.id + 1}` : ''))
       .replaceAll('{leader}', this.leader())
+      .replaceAll('{winner}', this.winner ? this.winner.name || `Ball ${this.winner.id + 1}` : '')
       .replaceAll('{balls}', this.stats.balls)
       .replaceAll('{escapes}', this.stats.escapes)
       .replaceAll('{bounces}', this.stats.bounces)

@@ -39,18 +39,54 @@ export const builtinPresets = [
     },
     boundary: { type: 'box', width: 1080, height: 1920, thickness: 0 },
     rules: [
+      { when: 'corner', once: true, actions: [{ type: 'declareWinner' }] },
       {
-        when: 'corner',
-        once: true,
+        when: 'win',
         actions: [
           { type: 'explode', remove: false, particles: 90, power: 1300 },
           { type: 'background', mode: 'flash', color: '#ffffff', seconds: 0.3 },
-          { type: 'endScreen', text: '{name} WINS!', subtext: 'first corner after {time}s', colorFromBall: true, freeze: true, dim: 0.55, endAfter: 3 },
+          { type: 'endScreen', text: '{winner} WINS!', subtext: 'first corner after {time}s', colorFromBall: true, freeze: true, dim: 0.55, endAfter: 3 },
         ],
       },
     ],
     visuals: { background: '#000000', trail: 0, glow: 0, title: 'Which one hits the corner first?', counter: '{time}s', showNames: true, nameSize: 44 },
     audio: { bounceSound: 'random', instrument: 'pluck', escapeSound: 'chime', volume: 0.5, maxNotesPerFrame: 2 },
+  },
+  {
+    name: 'Race to the goal',
+    seed: 99,
+    duration: 45,
+    world: { gravity: 0, restitution: 1, drag: 0 },
+    balls: {
+      radius: 26, speed: 900, spawn: 'center', contact: 'bounce',
+      racers: [
+        { name: 'Pink', color: '#ff4f9a' },
+        { name: 'Blue', color: '#3fd0ff' },
+        { name: 'Yellow', color: '#ffd23f' },
+        { name: 'Green', color: '#5cff7a' },
+        { name: 'Purple', color: '#b06bff' },
+      ],
+    },
+    boundary: { type: 'box', width: 1040, height: 1880, thickness: 6 },
+    objects: [
+      { name: 'Goal', shape: 'circle', x: 540, y: 470, radius: 45, solid: false, color: '#ffffff' },
+      { name: 'Paddle', shape: 'line', x: 540, y: 820, length: 560, thickness: 18, spin: 80, solid: true, color: '#ffffff' },
+      { name: 'Left bumper', shape: 'circle', x: 250, y: 1250, radius: 70, solid: true, color: '#3a3f55' },
+      { name: 'Right bumper', shape: 'circle', x: 830, y: 1250, radius: 70, solid: true, color: '#3a3f55' },
+    ],
+    rules: [
+      { when: 'object', object: 'Goal', actions: [{ type: 'declareWinner' }] },
+      {
+        when: 'win',
+        actions: [
+          { type: 'explode', target: 'all other balls', particles: 30, power: 800 },
+          { type: 'explode', target: 'that ball', remove: false, particles: 80, power: 1300 },
+          { type: 'endScreen', text: '{winner} WINS!', subtext: 'in {time} seconds', colorFromBall: true, freeze: false, dim: 0.5, endAfter: 3 },
+        ],
+      },
+    ],
+    visuals: { title: 'First into the goal wins', counter: '{time}s', trail: 0.7, showNames: true, nameSize: 36 },
+    audio: { bounceSound: 'melody', instrument: 'marimba', escapeSound: 'chime', maxNotesPerFrame: 3 },
   },
   {
     name: 'Copier vs lava',

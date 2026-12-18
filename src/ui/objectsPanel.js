@@ -73,9 +73,9 @@ export function renderObjects(root, cfg, actions, { changed, lockOpts }) {
     const t = structuredClone(objectTemplates[Number(pick.value)]);
     const name = uniqueName(cfg, t.object.name);
     cfg.objects.push({ enabled: true, ...defaultsFor(objectParams), ...t.object, name });
-    if (t.rule) {
-      t.rule.object = name;
-      cfg.rules.push(normalizeRule(t.rule, actions));
+    for (const rule of [t.rule, ...(t.rules ?? [])].filter(Boolean)) {
+      if (rule.when === 'object') rule.object = name;
+      cfg.rules.push(normalizeRule(rule, actions));
     }
     changed({ rerender: true });
   });

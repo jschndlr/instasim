@@ -137,3 +137,20 @@ npm test
 ```
 
 Runs every built-in preset headlessly and checks determinism and the escape/spawn rule.
+
+## "Day 1 of…" series
+
+A second tool for long-running daily series: open `http://localhost:5173/days.html` (or the
+**Day 1 of…** link). Each series is one persistent world that you post a short clip of every day.
+
+- **Scenes**: *8-bit miner vs a giant rock* (chips one block at a time, finds coal/iron/gold/gems,
+  unlocks better pickaxes, sleeps at night) and *Fish tank* (fish grow up, pair up, have babies that
+  mix their parents' looks with rare mutations, get old and die; plants grow and spread).
+- **Every clip** = a time-lapse of the simulated days since the last clip (day counter ticking up),
+  then a live part with the big "DAY N" title, a "since last time" line, your caption and stats.
+- **Days since last clip** defaults to the calendar days since your last lock-in. **Time speed**
+  (series settings) makes each real day simulate more, e.g. 7 = a week per clip.
+- **Export MP4**, and when you're happy, **Lock in**: the clip's ending becomes the world's new state,
+  so tomorrow continues from exactly what you posted. **New take** rerolls today's random events.
+- Series live in browser storage. Use **History & backup → Download backup** now and then;
+  **Undo last lock-in** keeps the last 10 days.

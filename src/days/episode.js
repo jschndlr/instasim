@@ -173,11 +173,16 @@ export class Episode {
     ctx.restore();
   }
 
+  // Split text into lines that fit the 1080 px width at this size.
+  lines(str, size) {
+    if (this.scene.font === 'pixel') return wrapChars(str, Math.floor(1020 / (6 * Math.max(2, Math.round(size / 7)))));
+    return wrapChars(str, Math.floor(1700 / size));
+  }
+
   drawOverlay(ctx) {
     const { plan, scene } = this;
     const f = this.frame;
     const pixel = scene.font === 'pixel';
-    const maxChars = pixel ? 28 : 30;
     let y = 80;
 
     if (plan.overlay.title) {
@@ -190,7 +195,7 @@ export class Episode {
       this.text(ctx, pixel ? dayText : `Day ${this.dayShown}`, W / 2, y + (140 - size) / 2, size, '#fff');
       y += 170;
       const sub = this.series.subtitle || scene.defaultSubtitle || '';
-      for (const line of wrapChars(sub, maxChars)) {
+      for (const line of this.lines(sub, 46)) {
         this.text(ctx, line, W / 2, y, 46, '#ffe9a8');
         y += 60;
       }
@@ -202,7 +207,7 @@ export class Episode {
     } else if (this.lapseFrames > 0) {
       const line = scene.summary?.(this.counts, plan);
       if (line) {
-        for (const l of wrapChars(line, maxChars + 4)) {
+        for (const l of this.lines(line, 36)) {
           this.text(ctx, l, W / 2, y + 6, 36, '#b8ffb0');
           y += 50;
         }
@@ -211,7 +216,7 @@ export class Episode {
 
     if (!this.inLapse && plan.caption) {
       y += 16;
-      for (const l of wrapChars(plan.caption, maxChars)) {
+      for (const l of this.lines(plan.caption, 46)) {
         this.text(ctx, l, W / 2, y, 46, '#fff');
         y += 62;
       }

@@ -1,0 +1,24 @@
+h1 { display: flex; justify-content: space-between; align-items: baseline; }
+h1 .switch { font-size: 12px; font-weight: 400; color: var(--muted); text-decoration: none; }
+h1 .switch:hover { color: var(--text); }
+.card { background: #1c1f2a; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.card[hidden] { display: none; }
+.card label { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+#status .big { font-size: 20px; font-weight: 700; }
+#status .muted { color: var(--muted); font-size: 12px; }
+.preset-bar button { flex: 1; }
+.row input[type='number'] { width: 100%; }
+.row textarea { width: 100%; grid-column: 1 / -1; min-height: 54px; background: #222532; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; resize: vertical; }
+.row-wide { grid-template-columns: 1fr; }
+.history { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+button.danger { border-color: #6a2a2a; color: #ffb3b3; }
+button.armed { background: #6a2a2a; color: white; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.drow { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 4px 8px; padding: 4px 0; }
+.drow > label { color: var(--muted); font-size: 12px; }
+.drow input[type='number'] { width: 100%; }
+.drow input[type='checkbox'] { justify-self: end; }
+.drow.wide { grid-template-columns: 1fr; }
+.drow.wide input, .drow textarea { width: 100%; min-height: 0; }
+.drow textarea { min-height: 54px; background: #222532; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; resize: vertical; }

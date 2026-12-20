@@ -15,3 +15,4 @@ Vanilla JS + Vite browser app. No framework.
 - Export (`src/engine/export.js`) runs the sim twice: once to collect notes for the audio, once to render frames. Uses mediabunny (H.264 + AAC MP4).
 - Coordinates are pixels on a 1080x1920 canvas; the sim steps at 60fps with `world.substeps` substeps.
 - Run `npm test` after changing physics; it runs every built-in preset headlessly.
+- "Day 1 of…" series: `days.html` + `src/days/`. Scenes in `src/days/scenes/` (registered in its `index.js`) export `create`, `tick(state, hours)` (world time, must work for any length), `animate` (on-screen motion), `draw`, `describe(event)`. `Episode` (`src/days/episode.js`) runs time-lapse + live part; preview, export and Lock in all use it with the same seed, so the locked-in world matches the clip. Use the episode's `rng`, never `Math.random`, in scenes. `npm test` covers them (`test/days.test.js`).

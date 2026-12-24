@@ -12,8 +12,9 @@ import rain from './rain.js';
 export const pondEvents = { frog, turtle, rain };
 
 export function startEvent(state, id, rng, emit) {
-  if (state.fx.events.some((e) => e.kind === id)) return false;
-  const ev = pondEvents[id].start(state, rng);
+  const def = pondEvents[id];
+  if (state.fx.events.some((e) => e.kind === id) || (def.can && !def.can(state))) return false;
+  const ev = def.start(state, rng);
   if (!ev) return false;
   state.fx.events.push({ kind: id, t: 0, ...ev });
   state.seen[id] = (state.seen[id] ?? 0) + 1;
@@ -25,7 +26,7 @@ export function startEvent(state, id, rng, emit) {
 export function rollEvents(state, days, rng, emit) {
   if (state.fx.events.length || state.fx.t < state.fx.quietUntil) return;
   for (const [id, def] of Object.entries(pondEvents)) {
-    if (rng.next() < 1 - Math.exp(-days * def.perDay) && (!def.can || def.can(state)) && startEvent(state, id, rng, emit)) return;
+    if (rng.next() < 1 - Math.exp(-days * def.perDay) && startEvent(state, id, rng, emit)) return;
   }
 }
 

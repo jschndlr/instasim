@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Koi pond look test</title>
-    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, and call up a frog, a turtle or rain. A calm fish pond simulation." />
+    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, jump to a season with falling leaves or ice and snow, feed the koi, call up a frog, a turtle or rain, and adjust movement, births and weather with sliders. A calm fish pond simulation." />
     <link rel="stylesheet" href="/src/pond/pond.css" />
   </head>
   <body>
@@ -22,6 +22,7 @@
       <section>
         <h2>Time-lapse</h2>
         <div class="row" id="speeds" role="group" aria-label="Time speed"></div>
+        <div class="row" id="seasons" role="group" aria-label="Jump ahead to a season"></div>
         <label class="slide">Time of day <input type="range" id="hour" min="0" max="24" step="0.05" /></label>
       </section>
       <section>
@@ -31,8 +32,10 @@
       <section>
         <h2>Koi</h2>
         <ul id="koi"></ul>
+        <div class="row"><button id="feed">Feed the koi</button></div>
       </section>
-      <div class="row"><button id="hide">Hide controls</button><button id="restart">Start over</button></div>
+      <section id="sliders"></section>
+      <div class="row"><button id="hide">Hide controls</button><button id="reset">Reset sliders</button><button id="restart">Start over</button></div>
     </aside>
     <script type="module" src="/src/pond/main.js"></script>
   </body>

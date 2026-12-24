@@ -4,6 +4,7 @@ import pond, { dayOfYear } from './sim/pond.js';
 import { pondEvents } from './sim/events/index.js';
 import { koiLength, VARIETIES } from './sim/koi.js';
 import { createRng } from '../engine/rng.js';
+import { SETTINGS } from './sim/settings.js';
 import { styles } from './styles/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,11 +33,23 @@ let style = null;
 let quality = 1;
 const made = {};
 
+const KEY = 'instasim.pond.sliders';
+const settings = Object.fromEntries(SETTINGS.map((s) => [s.key, s.default]));
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY)) ?? {};
+  for (const s of SETTINGS) if (Number.isFinite(saved[s.key])) settings[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
+} catch {}
+const keepSettings = () => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {}
+};
+
 function restart() {
   rng = createRng('pond-1');
-  state = pond.create({}, rng);
+  state = pond.create(settings, rng);
   startHours = state.hours;
-  pond.prepare(state, {}, rng);
+  pond.prepare(state, settings, rng);
 }
 
 function resize() {
@@ -87,8 +100,51 @@ function setSpeed(v) {
 buttons('styles', styles.map((s) => [s.id, s.label]), setStyle);
 buttons('speeds', SPEEDS.map(([label, v]) => [v, label]), setSpeed);
 buttons('events', Object.values(pondEvents).map((e) => [e.id, e.label]), (id) => {
-  if (!pond.trigger(state, id, rng, onPondEvent) && !state.fx.events.some((e) => e.kind === id)) note('No lily pad is big enough for the frog right now');
+  if (!pond.trigger(state, id, rng, onPondEvent) && !state.fx.events.some((e) => e.kind === id)) note(state.fx.season.winter > 0.4 ? 'Not in winter' : 'No lily pad is big enough for the frog right now');
 }, false);
+buttons('seasons', [[110, 'Spring'], [201, 'Summer'], [293, 'Autumn'], [19, 'Winter']], (doy) => {
+  // The koi live through the days in between.
+  pond.skipTo(state, doy, rng, () => {}, settings);
+  showFacts();
+}, false);
+$('feed').onclick = () => {
+  if (!pond.feed(state, rng)) note('The pond is frozen');
+};
+const sliders = [];
+for (const group of new Set(SETTINGS.map((s) => s.group))) {
+  const box = document.createElement('details');
+  box.open = group === 'Movement';
+  const title = document.createElement('summary');
+  title.textContent = group;
+  box.append(title);
+  for (const s of SETTINGS.filter((x) => x.group === group)) {
+    const label = document.createElement('label');
+    label.className = 'slide';
+    const value = document.createElement('b');
+    const input = Object.assign(document.createElement('input'), { type: 'range', id: `set-${s.key}`, min: s.min, max: s.max, step: s.step });
+    const show = () => {
+      input.value = settings[s.key];
+      value.textContent = s.max <= 1 ? `${Math.round(settings[s.key] * 100)}%` : `${settings[s.key]}${s.unit}`;
+    };
+    input.oninput = () => {
+      settings[s.key] = Number(input.value);
+      show();
+      keepSettings();
+    };
+    const name = document.createElement('span');
+    name.append(s.label, value);
+    label.append(name, input);
+    box.append(label);
+    sliders.push(show);
+    show();
+  }
+  $('sliders').append(box);
+}
+$('reset').onclick = () => {
+  for (const s of SETTINGS) settings[s.key] = s.default;
+  sliders.forEach((show) => show());
+  keepSettings();
+};
 $('restart').onclick = restart;
 const controls = (on) => {
   $('panel').hidden = !on;
@@ -127,9 +183,9 @@ function showFacts() {
 
 function advance(dt) {
   const hours = speed * dt;
-  pond.tick(state, hours, rng, onPondEvent);
+  pond.tick(state, hours, rng, onPondEvent, settings);
   state.hours += hours;
-  pond.animate(state, dt, rng, onPondEvent, {}, { hoursPerSecond: speed, lapse: speed > 0.01 });
+  pond.animate(state, dt, rng, onPondEvent, settings, { hoursPerSecond: speed, lapse: speed > 0.01 });
 }
 
 restart();
@@ -168,7 +224,7 @@ if (import.meta.env.DEV) window.pondDebug = {
   get state() { return state; },
   get quality() { return quality; },
   get fps() { return 1 / slow; },
-  setStyle, setSpeed,
+  setStyle, setSpeed, settings,
   pause: (on = true) => { paused = on; last = performance.now(); },
   run(seconds) {
     for (let i = 0; i < seconds * 60; i++) advance(1 / 60);

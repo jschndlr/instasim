@@ -9,7 +9,12 @@ body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
 #note { top: 18px; opacity: 0; transition: opacity 0.8s; }
 #note.on { opacity: 1; }
 #show { position: absolute; right: 12px; top: 12px; opacity: 0.75; }
-#panel { width: 290px; flex: none; align-self: center; display: grid; gap: 22px; }
+#panel { width: 310px; flex: none; align-self: center; display: grid; gap: 22px; max-height: calc(100dvh - 32px); overflow-y: auto; padding-right: 12px; scrollbar-width: thin; }
+#seasons { margin-top: 12px; gap: 6px; }
+#seasons button { padding-inline: 9px; }
+#sliders details { border-top: 1px solid var(--line); padding: 10px 0; }
+#sliders summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+#sliders .slide b { float: right; font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
 h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 button { font: inherit; color: var(--text); background: #16241f; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
@@ -18,13 +23,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--on); outlin
 button[aria-pressed='true'] { background: var(--on); border-color: var(--on); color: #1c0904; }
 .slide { display: grid; gap: 6px; margin-top: 14px; color: var(--dim); }
 .slide input { width: 100%; accent-color: var(--on); }
-#koi { list-style: none; margin: 0; padding: 0; }
+#koi { list-style: none; margin: 0 0 10px; padding: 0; }
 #koi li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
 #koi span { color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
 @media (max-width: 760px) {
   body { flex-direction: column; align-items: center; padding: 0 0 28px; gap: 20px; }
   #stage { width: min(100vw, calc(88dvh * 9 / 16)); height: auto; }
   #view { border-radius: 0; }
-  #panel { width: 100%; padding: 0 18px; align-self: auto; }
+  #panel { width: 100%; padding: 0 18px; align-self: auto; max-height: none; }
   button { padding: 10px 14px; }
 }

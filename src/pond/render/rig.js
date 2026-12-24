@@ -50,7 +50,7 @@ export function createRig(renderer, look) {
   // ---------- materials ----------
   const u = {
     uTime: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uGolden: { value: 0 }, uPower: { value: 1 }, uRain: { value: 0 }, uMorning: { value: 0 },
-    uAutumn: { value: 0 }, uWinter: { value: 0 }, uSummer: { value: 0 },
+    uAutumn: { value: 0 }, uWinter: { value: 0 }, uSummer: { value: 0 }, uIce: { value: 0 }, uSnow: { value: 0 },
     uLight: { value: V([0, 1, 0]) }, uLightCol: { value: V([1, 1, 1]) }, uAmbient: { value: V([1, 1, 1]) }, uShallow: { value: V([0, 1, 1]) }, uDeep: { value: V([0, 0, 1]) }, uSky: { value: V([1, 1, 1]) },
     uExt: { value: EXT }, uShadowTex: { value: null }, uCausticTex: { value: null }, uWaveTex: { value: null },
     uFloorTex: { value: floorMap.texture }, uUnder: { value: under.texture }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -122,7 +122,7 @@ export function createRig(renderer, look) {
   put(above, flowers, material('flower'));
   put(shade, flowers, shadowMaterial('flower', 0, 1));
 
-  const floaters = geo.instanced(geo.quad(), 40);
+  const floaters = geo.instanced(geo.quad(), 420);
   put(above, floaters, material('floater', {}, { three: clear }), 5);
   const flies = geo.instanced(geo.quad(), 20);
   put(above, flies, material('firefly', {}, { three: { ...clear, blending: THREE.AdditiveBlending } }), 6);
@@ -227,6 +227,8 @@ export function createRig(renderer, look) {
     set('uRain', rain);
     set('uAutumn', season.autumn);
     set('uWinter', season.winter);
+    set('uIce', fx.ice);
+    set('uSnow', fx.snow);
     set('uSummer', season.summer);
     u.uLight.value.set(light.dir.x, light.dir.y, light.dir.z);
     const pal = look.palette(light, season, rain);
@@ -241,7 +243,10 @@ export function createRig(renderer, look) {
     u.uMoonPhase.value = m.phase;
 
     for (const [id, v] of koi) if (!state.koi.some((k) => k.id === id)) {
-      v.meshes.forEach((x) => x.removeFromParent());
+      v.meshes.forEach((x) => {
+        x.removeFromParent();
+        x.material.dispose();
+      });
       koi.delete(id);
     }
     for (const k of state.koi) {
@@ -270,8 +275,9 @@ export function createRig(renderer, look) {
     }, (p) => [p.flower.a, p.tone, p.flower.color === 'white' ? 1 : 0, 0.12 + 0.88 * open]);
     grass.fill(G, (b) => [b.x, b.y, b.z, b.h * (1 - 0.45 * season.winter)], (b) => [b.a, b.w, b.tone, 1]);
     reeds.fill(R, (b) => [b.x, b.y, b.z, b.h * (1 - 0.35 * season.winter)], (b) => [b.a, b.w, b.tone, 0]);
-    const kinds = { petal: 0, leaf: 1, snow: 2 };
-    floaters.fill(fx.floaters, (f) => [f.x, f.y, f.z, f.size], (f) => [f.a, f.tone, kinds[f.kind] ?? 0, Math.min(1, f.age, (f.life - f.age) / 4)]);
+    const kinds = { petal: 0, leaf: 1, snow: 2, food: 3 };
+    const bits = [...fx.food.map((f) => ({ ...f, kind: 'food', size: 1, age: 1, life: 1 + f.left })), ...fx.floaters];
+    floaters.fill(bits, (f) => [f.x, f.y, f.z, f.size], (f) => [f.a, f.tone, kinds[f.kind] + (f.kind === 'leaf' && f.tone > 0.55 ? 0.05 : 0), Math.min(1, f.age, (f.life - f.age) / 4)]);
     flies.fill(fx.fireflies, (f) => [f.x, f.y, f.z, f.glow]);
     rainMesh.visible = rain > 0.02;
 
@@ -329,6 +335,7 @@ export function createRig(renderer, look) {
     // Things that touched the water, straight from the pond's events.
     onEvent(e) {
       if (e.type === 'splash') disturb(e.x, e.z, 0.9 * e.power, 0.05);
+      if (e.type === 'touch') disturb(e.x, e.z, e.power, 0.022);
       if (e.type === 'kiss') disturb(e.x, e.z, 0.7 * e.power, 0.028);
     },
     render(state, dt) {

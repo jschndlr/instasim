@@ -157,12 +157,17 @@ A second tool for long-running daily series: open `http://localhost:5173/days.ht
 
 ## Koi pond (look test)
 
-`http://localhost:5173/pond.html`: a top-down pond in Three.js with three koi of different ages. It is not
-part of the "Day 1 of…" page yet: nothing is saved, and there is no MP4 export, family or death.
+`http://localhost:5173/pond.html`: a top-down pond in Three.js that starts with three koi of different ages. It is not
+part of the "Day 1 of…" page yet: the pond itself is not saved (slider positions are), and there is no MP4 export.
 
 - **Style**: anime or realistic, switched live on the same pond.
 - **Time-lapse**: from live up to a month per second. Koi grow, patterns fill in, lily pads spread and seasons
   change. Above about 2 hours per second the daylight moves slower than the clock, so days don't flicker.
+- **Koi**: each is always in a mood (drifting, hovering, swimming with a friend, nibbling at a lily pad), comes to food,
+  and gives way to others. They have babies that mix their patterns, grow for decades and die of old age.
+- **Seasons**: petals in spring, falling leaves in autumn, snow and ice in winter (some winters are harder). The season
+  buttons jump ahead; the koi live through the days in between.
+- **Sliders**: movement, life and seasons. They are listed in `src/pond/sim/settings.js`.
 - **Rare events**: frog, turtle and rain come by chance as time passes, or at the press of a button.
 
 The pond (`src/pond/sim/`) never draws, and styles (`src/pond/styles/`) never change the pond. To add a style, list

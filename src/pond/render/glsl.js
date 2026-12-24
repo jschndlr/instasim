@@ -3,7 +3,7 @@
 
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
-uniform float uTime, uDay, uNight, uGolden, uPower, uRain, uAutumn, uWinter, uSummer, uMorning;
+uniform float uTime, uDay, uNight, uGolden, uPower, uRain, uAutumn, uWinter, uSummer, uMorning, uIce, uSnow;
 uniform vec3 uLight, uLightCol, uAmbient, uShallow, uDeep, uSky;
 uniform vec2 uExt;
 float hash1(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -29,6 +29,13 @@ vec4 voronoi(vec2 p, float t){
 }
 // 1 = lit, 0 = in shadow. koi is 0 for things that koi shadows never fall on.
 float sunlight(vec3 p, float koi){ vec2 s=texture2D(uShadowTex, lightUV(p)).rg; return 1.-min(1., max(s.r*koi, s.g)); }
+// Ice grows in from the shore. 0 = open water, 1 = frozen.
+float iceAt(vec2 p, float f){ return smoothstep(0.,.04,uIce)*smoothstep(-.02,.03, f*.8+.42*(fbm(p*2.6+3.)-.5)+uIce*1.28-1.04); }
+// Cracks: x = long ones, y = fine ones.
+vec2 cracks(vec2 p){ vec2 w=(vec2(fbm(p*3.),fbm(p*3.+7.))-.5)*.7; float a=voronoi(p*1.05+w,-1.).y, b=voronoi(p*3.1-w*1.4+4.,-1.).y;
+  return vec2(1.-smoothstep(.004,.022,a), (1.-smoothstep(.004,.03,b))*smoothstep(.5,.62,fbm(p*1.4+9.))); }
+// Drifts of snow lying on the ice.
+float drifts(vec2 p, float f){ return smoothstep(.0,.10, fbm(p*vec2(1.5,2.1)+5.)*.75+.22*fbm(p*9.)+f*.30-1.02+uSnow*.32); }
 float caustics(vec3 p){ return texture2D(uCausticTex, lightUV(p)).r; }
 float hash31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float noise3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.);
@@ -125,9 +132,9 @@ export const VERT = {
       #endif
       vP=wp; vL=position; ${PROJECT} }`,
 
-  floater: /* glsl */ `attribute vec4 iPos, iRot; // rot: angle, tone, kind (0 petal, 1 leaf, 2 snow), age fade
+  floater: /* glsl */ `attribute vec4 iPos, iRot; // rot: angle, tone, kind (0 petal, 1 or 1.05 leaf, 2 snow, 3 food), age fade
     varying vec3 vP; varying vec2 vQ; varying vec4 vFl;
-    void main(){ vec2 q=position.xy; float c=cos(iRot.x), s=sin(iRot.x), k=iRot.z; float R=iPos.w*(k<.5?.02:k<1.5?.034:.011);
+    void main(){ vec2 q=position.xy; float c=cos(iRot.x), s=sin(iRot.x), k=iRot.z; float R=iPos.w*(k<.5?.02:k<1.5?.05:k<2.5?.012:.011);
       float up=smoothstep(0.,.1,iPos.y); vec2 e=vec2(q.x*mix(1.,abs(cos(iRot.x*2.3+uTime)),up*.8),q.y);
       vec3 wp=iPos.xyz; wp.xz+=mat2(c,s,-s,c)*e*R; wp.y+=.022; vP=wp; vQ=q; vFl=iRot; ${PROJECT} }`,
 
@@ -167,6 +174,6 @@ float veins(float r, float a){ float n=11.; float k=a/6.2831*n; float d=abs(frac
 export const FLOATER = /* glsl */ `
 float floaterShape(vec2 q, float k){
   if(k<.5){ float w=.62*sqrt(max(0.,1.-q.y*q.y))*(1.-.28*q.y); float notch=smoothstep(.0,.3,.92-q.y-.35*(1.-smoothstep(0.,.25,abs(q.x)))); return min(w-abs(q.x),notch-.3); }
-  if(k<1.5){ float a=atan(q.x,q.y), r=length(q); float l=.42+.5*pow(abs(cos(a*2.5)),1.6)*(1.-.35*abs(a)/PI); return l-r; }
+  if(k<1.5){ if(fract(k*10.)>.4){ vec2 h=q; h.x+=.12*q.y*q.y; return .42*sqrt(max(0.,1.-h.y*h.y))*(1.-.3*h.y)-abs(h.x); } float a=atan(q.x,q.y), r=length(q); float l=.42+.5*pow(abs(cos(a*2.5)),1.6)*(1.-.35*abs(a)/PI); return l-r; }
   return 1.-length(q); }
 `;

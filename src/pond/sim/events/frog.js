@@ -29,7 +29,7 @@ export default {
   id: 'frog',
   label: 'Frog',
   perDay: 0.09,
-  can: (state) => state.fx.season.winter < 0.5,
+  can: (state) => state.fx.season.winter < 0.4 && state.fx.ice < 0.05,
   start(state, rng) {
     const size = (i) => state.plants.pads[i].r * state.plants.pads[i].grown;
     const pads = state.plants.pads.map((p, i) => i).filter((i) => !state.plants.pads[i].flower && size(i) > 0.075).sort((a, b) => size(b) - size(a)).slice(0, 5);

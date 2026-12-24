@@ -43,14 +43,14 @@ export default {
 
     ground: /* glsl */ `${V} varying float vF; void main(){ if(vF<1.02) discard; float n=fbm(vP.xz*7.), m=fbm(vP.xz*26.+3.);
       vec3 a=mix(vec3(.36,.6,.28),vec3(.62,.5,.24),uAutumn*.7), b=mix(vec3(.55,.78,.35),vec3(.8,.62,.3),uAutumn*.7);
-      vec3 c=mix(a*.82,a,cel(n,.42)); c=mix(c,b,cel(m*.6+n*.5,.62)); c=mix(c,vec3(.93,.96,1.),uWinter*cel(n+m*.4,.62));
+      vec3 c=mix(a*.82,a,cel(n,.42)); c=mix(c,b,cel(m*.6+n*.5,.62)); c=mix(c,vec3(.93,.96,1.),cel(n+m*.4+uSnow*.9,1.10)*step(.02,uSnow)); c=mix(c,vec3(.80,.86,.97),cel(n+m*.4+uSnow*.9,1.10)*(1.-cel(n*.7+m*.5,.50))*.6*step(.02,uSnow));
       float s=sunlight(vP,0.); gl_FragColor=vec4(lit(c,s)*mix(.72,1.,s),1.); }`,
 
     water: /* glsl */ `${V} varying float vF; uniform sampler2D uUnder; uniform vec2 uRes; uniform vec4 uMoon; uniform float uMoonPhase;
       vec2 grad(vec2 p){ vec2 e=vec2(.011,0.); return vec2(texture2D(uWaveTex,mapUV(p+e.xy)).r-texture2D(uWaveTex,mapUV(p-e.xy)).r, texture2D(uWaveTex,mapUV(p+e.yx)).r-texture2D(uWaveTex,mapUV(p-e.yx)).r); }
-      void main(){ if(vF>1.12) discard; vec2 p=vP.xz, g=grad(p);
-        vec2 m=vec2(noise(p*5.+uTime*.35),noise(p*5.+20.-uTime*.3))-.5; vec2 s=g*2.2+m*.22;
-        vec3 c=texture2D(uUnder,gl_FragCoord.xy/uRes+vec2(s.x,-s.y)*.018).rgb;
+      void main(){ if(vF>1.12) discard; vec2 p=vP.xz; float ice=iceAt(p,vF); vec2 g=grad(p)*(1.-ice);
+        vec2 m=vec2(noise(p*5.+uTime*.35),noise(p*5.+20.-uTime*.3))-.5; vec2 s=g*2.2+m*.22*(1.-ice);
+        vec3 c=texture2D(uUnder,gl_FragCoord.xy/uRes+vec2(s.x,-s.y)*.018).rgb, bare=c;
         // broad painted patches of sky
         vec2 sp=mat2(.8,.6,-.6,.8)*p; float sky=fbm(sp*vec2(1.1,.7)+s*.5+.7*vec2(noise(sp*2.3),noise(sp*2.3+7.))+vec2(uTime*.02,0.)); c=mix(c,uSky,.20*cel(sky,.56)*(.6+.4*uDay)); c=mix(c,uSky,.12*cel(sky,.64));
         // ripple crests as clean strokes
@@ -66,6 +66,10 @@ export default {
         float star=max(0.,1.-(abs(w.x)*26.*abs(w.y)*26.+length(w)*7./max(tw,.05))); c+=(uLightCol+.35)*star*step(.86,h)*uDay*(1.-uRain)*2.2;
         // shoreline
         float f=vF+.018*sin(uTime*.7+p.y*6.)+.02*(noise(p*11.+uTime*.2)-.5); c=mix(c,uSky,.55*smoothstep(.006,.002,abs(f-.965)-.004)); c=mix(c,uShallow,.35*smoothstep(.9,1.02,f));
+        if(ice>.001){ vec3 L=uAmbient+uLightCol*uPower*.9; vec2 k=cracks(p); float t=fbm(p*1.7+2.); vec3 fr=mix(bare,vec3(.70,.88,.95)*L,.22+.15*cel(t,.52)); 
+          fr=mix(fr,vec3(.86,.96,1.)*L,.28*cel(1.-abs(fract(p.x*.55+p.y*.42+.15*t)-.5)*2.,.80)); fr=mix(fr,vec3(.96,.99,1.)*L,max(k.x*.85,k.y*.45));
+          float d=drifts(p,vF), sn=cel(d,.45); fr=mix(fr,vec3(.70,.80,.93)*L,cel(drifts(p+vec2(-.012,-.02),vF),.45)); fr=mix(fr,vec3(.97,.98,1.)*L,sn); fr+=vec3(.35,.45,.7)*uMoon.w*.30*exp(-length((p-uMoon.xy)/uMoon.z)*.5);
+          c=mix(c,fr,ice); c=mix(c,vec3(.97,1.,1.)*L,smoothstep(.05,.4,ice)*smoothstep(.95,.6,ice)*.8); }
         c*=1.-.12*uRain; gl_FragColor=vec4(c,1.); }`,
 
     koiBody: /* glsl */ `${V} varying vec3 vN; varying vec2 vB; varying float vW; void main(){ float s=vB.x, v=vB.y; vec2 k=inks(s,v);
@@ -90,6 +94,7 @@ export default {
       vec3 c=g*mix(.86,1.06,cel(sin(a+t*9.)*.5+.5+.3*(fbm(vP.xz*16.)-.5),.45)); if(small){ c=g*1.12; c=mix(c,INK,line(1.-r,.8)*.45); gl_FragColor=vec4(lit(c,1.),1.); return; }
       c=mix(c,g*1.3+.04,smoothstep(.028,.008,veins(r,a)*(1.2-.4*r))*.75*step(r,.93)); c=mix(c,g*1.35+.05,cel(r,.93)); 
       c=lit(c,1.); c*=1.-.3*cel(texture2D(uShadowTex,lightUV(vP)).b,.35); c+=vec3(.5,.6,.5)*uPower*.5*cel(1.-length(vec2(r*cos(a+t*5.)-.45,(r*sin(a+t*5.)-.2)*2.6))*2.,1.35)*uDay;
+      c=mix(c,lit(vec3(.95,.97,1.),1.),cel(fbm(vP.xz*13.+t*9.)+uSnow*.55-.25*r,.80)*step(.02,uSnow));
       float ink=max(line(1.-r,1.8), line((min(a,6.2832-a)-.1)*r,1.5)); c=mix(c,INK,ink*.85); gl_FragColor=vec4(c,1.); }`,
 
     flower: /* glsl */ `${V} varying vec3 vN; varying vec4 vPetal; varying float vWhite; void main(){ float u=vPetal.x,v=vPetal.y,k=vPetal.z;
@@ -102,7 +107,7 @@ export default {
 
     rock: /* glsl */ `${V} varying vec3 vN,vL; varying float vTone; void main(){ vec3 n=normalize(vN); float f=fbm3(vL*2.4); vec3 b=mix(vec3(.56,.58,.66),vec3(.74,.70,.68),vTone);
       float d=dot(n,normalize(uLight+vec3(-.35,.1,-.45)))+.22*(f-.5); vec3 c=b*mix(vec3(.60,.58,.74),vec3(.86,.85,.93),cel(d,.42)); c=mix(c,b*1.14,cel(d,.8));
-      float m=n.y+.8*(f-.5)-.12*vTone; vec3 ms=mix(vec3(.38,.62,.30),vec3(.60,.80,.36),cel(d+.4*(fbm3(vL*8.)-.5),.78)); ms=mix(ms,vec3(.95,.97,1.),uWinter*.85); c=mix(c,c*.6,cel(m,.80)*(1.-cel(m,.84))*.6); c=mix(c,ms,cel(m,.84)*step(.0,vP.y));
+      float m=n.y+.8*(f-.5)-.12*vTone; vec3 ms=mix(vec3(.38,.62,.30),vec3(.60,.80,.36),cel(d+.4*(fbm3(vL*8.)-.5),.78));  c=mix(c,c*.6,cel(m,.80)*(1.-cel(m,.84))*.6); c=mix(c,ms,cel(m,.84)*step(.0,vP.y)); float sn=n.y+.55*(f-.5)+uSnow*.75; c=mix(c,mix(vec3(.76,.82,.96),vec3(.97,.98,1.),cel(d,.5)),cel(sn,1.22)*step(.02,uSnow)*step(.0,vP.y));
       c=lit(c,cel(d,.42)); if(vP.y<.012) c*=mix(.7,1.,smoothstep(.0,.012,vP.y)); gl_FragColor=vec4(vP.y<0.?wet(c,vP.y):c,1.); }`,
 
     outline: /* glsl */ `${V} void main(){ gl_FragColor=vec4(vP.y<0.?wet(INK,vP.y*.6):mix(INK,uDeep,.12),1.); }`,
@@ -114,8 +119,8 @@ export default {
       bool w=vP.y<-.005; float on=w?sunlight(vP,0.):1.; c*=mix(vec3(.72,.72,.88),vec3(1.),cel(d,.55)); c=lit(c,cel(d,.55)*on); if(uKind>3.5) c=mix(c,vec3(1.),step(.86,dot(n,normalize(vec3(-.4,.8,-.3))))); 
       if(w) c+=caustics(vP)*on*uLightCol*uPower*.3; gl_FragColor=vec4(w?wet(c,vP.y*.55):c,1.); }`,
 
-    floater: /* glsl */ `${V} varying vec2 vQ; varying vec4 vFl; void main(){ float k=vFl.z,d=floaterShape(vQ,k); if(d<0.) discard; vec3 c=k<.5?mix(vec3(1.,.72,.82),vec3(1.,.90,.93),vFl.y*.6+.4*smoothstep(-1.,1.,vQ.y)):k<1.5?mix(vec3(.93,.32,.16),vec3(1.,.70,.2),vFl.y):vec3(1.);
-      c=lit(c,1.); if(k<1.5) c=mix(c,INK,line(d,.9)*.45); gl_FragColor=vec4(c,vFl.w); }`,
+    floater: /* glsl */ `${V} varying vec2 vQ; varying vec4 vFl; void main(){ float k=vFl.z,d=floaterShape(vQ,k); if(d<0.) discard; vec3 c=k<.5?mix(vec3(1.,.72,.82),vec3(1.,.90,.93),vFl.y*.6+.4*smoothstep(-1.,1.,vQ.y)):k<1.5?mix(vec3(.93,.32,.16),vec3(1.,.70,.2),vFl.y):k<2.5?vec3(1.):vec3(.80,.50,.24);
+      if(k>.5&&k<1.5) c=mix(c,c*.72,line(abs(vQ.x),.7)*.7); c=lit(c,1.); if(k<1.5||k>2.5) c=mix(c,INK,line(d,.9)*.45); gl_FragColor=vec4(c,vFl.w); }`,
     firefly: /* glsl */ `varying vec2 vQ; varying float vG; void main(){ float d=length(vQ); gl_FragColor=vec4(vec3(.85,1.,.45)*(exp(-d*d*60.)*2.+exp(-d*4.5)*.55*(1.-smoothstep(.7,1.,d))),vG); }`,
     streak: /* glsl */ `varying float vA; void main(){ gl_FragColor=vec4(vec3(.8,.92,1.),vA*uRain*.4); }`,
 
@@ -123,6 +128,6 @@ export default {
       // slanted shafts of light
       float x=p.x*.9-p.y*.55; float ray=smoothstep(.45,.85,noise(vec2(x*4.5+uTime*.03,uTime*.05)))*smoothstep(.2,1.5,p.y); c+=(uLightCol*1.1+.05)*ray*uPower*(.10+.16*uGolden)*(1.-uRain);
       c=mix(c,vec3(1.,.93,.9),uMorning*.30*smoothstep(.45,.75,fbm(p*vec2(1.6,2.6)+vec2(uTime*.03,0.))));
-      float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,1.08); vec2 v=vUv-.5; c*=1.-dot(v,v)*mix(.35,.8,uNight); gl_FragColor=vec4(c,1.); }`,
+      c*=1.-.24*uNight*uSnow; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,1.08-.3*uNight*uSnow); vec2 v=vUv-.5; c*=1.-dot(v,v)*mix(.35,.8,uNight); gl_FragColor=vec4(c,1.); }`,
   },
 };

@@ -6,7 +6,7 @@ export default {
   id: 'turtle',
   label: 'Turtle',
   perDay: 0.05,
-  can: (state) => state.fx.season.winter < 0.5,
+  can: (state) => state.fx.season.winter < 0.4 && state.fx.ice < 0.05,
   start(state, rng) {
     const a = rng.angle();
     const from = shorePoint(a, 1.12);

@@ -1,0 +1,30 @@
+:root { --bg: #0c1513; --line: #29403a; --text: #e4ede8; --dim: #93aaa1; --on: #f0603a; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; display: flex; justify-content: center; gap: 28px; padding: 16px; }
+#stage { position: relative; height: calc(100dvh - 32px); aspect-ratio: 9 / 16; flex: none; }
+#view { width: 100%; height: 100%; display: block; border-radius: 6px; }
+#when, #note { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; color: #fff; text-shadow: 0 1px 6px #000a; }
+#when { bottom: 16px; font-size: 14px; }
+#note { top: 18px; opacity: 0; transition: opacity 0.8s; }
+#note.on { opacity: 1; }
+#show { position: absolute; right: 12px; top: 12px; opacity: 0.75; }
+#panel { width: 290px; flex: none; align-self: center; display: grid; gap: 22px; }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--text); background: #16241f; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--dim); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+button[aria-pressed='true'] { background: var(--on); border-color: var(--on); color: #1c0904; }
+.slide { display: grid; gap: 6px; margin-top: 14px; color: var(--dim); }
+.slide input { width: 100%; accent-color: var(--on); }
+#koi { list-style: none; margin: 0; padding: 0; }
+#koi li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+#koi span { color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 760px) {
+  body { flex-direction: column; align-items: center; padding: 0 0 28px; gap: 20px; }
+  #stage { width: min(100vw, calc(88dvh * 9 / 16)); height: auto; }
+  #view { border-radius: 0; }
+  #panel { width: 100%; padding: 0 18px; align-self: auto; }
+  button { padding: 10px 14px; }
+}

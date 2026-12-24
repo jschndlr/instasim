@@ -154,3 +154,16 @@ A second tool for long-running daily series: open `http://localhost:5173/days.ht
   so tomorrow continues from exactly what you posted. **New take** rerolls today's random events.
 - Series live in browser storage. Use **History & backup → Download backup** now and then;
   **Undo last lock-in** keeps the last 10 days.
+
+## Koi pond (look test)
+
+`http://localhost:5173/pond.html`: a top-down pond in Three.js with three koi of different ages. It is not
+part of the "Day 1 of…" page yet: nothing is saved, and there is no MP4 export, family or death.
+
+- **Style**: anime or realistic, switched live on the same pond.
+- **Time-lapse**: from live up to a month per second. Koi grow, patterns fill in, lily pads spread and seasons
+  change. Above about 2 hours per second the daylight moves slower than the clock, so days don't flicker.
+- **Rare events**: frog, turtle and rain come by chance as time passes, or at the press of a button.
+
+The pond (`src/pond/sim/`) never draws, and styles (`src/pond/styles/`) never change the pond. To add a style, list
+it in `src/pond/styles/index.js`; to add an event, list it in `src/pond/sim/events/index.js`.

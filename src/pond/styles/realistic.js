@@ -15,11 +15,12 @@ export default {
   bloomCut: 0.95,
   shadowBlur: 1.5,
   koi: { white: [0.86, 0.82, 0.76], red: [0.78, 0.1, 0.022], black: [0.018, 0.018, 0.024], gold: [0.9, 0.52, 0.09], amber: [0.85, 0.33, 0.03], baby: [0.5, 0.33, 0.17] },
-  skins: { frog: [0.36, 0.25, 0.085], frogLeg: [0.3, 0.2, 0.07], turtle: [0.1, 0.12, 0.05], shell: [0.12, 0.085, 0.035], eye: [0.012, 0.01, 0.008] },
+  netColor: 'vec3(.55,.55,.48)',
+  skins: { wood: [0.3, 0.17, 0.07], frog: [0.36, 0.25, 0.085], frogLeg: [0.3, 0.2, 0.07], turtle: [0.1, 0.12, 0.05], shell: [0.12, 0.085, 0.035], eye: [0.012, 0.01, 0.008] },
   palette: (light, season, rain) => blend(keys, light, season, rain),
 
   lib: /* glsl */ `
-  vec3 wet(vec3 c, float y){ float d=clamp(-y,0.,1.); c*=exp(-d*vec3(1.7,.55,.75)); return mix(c, mix(uShallow,uDeep,smoothstep(0.,.55,d)), 1.-exp(-d*1.9)); }
+  vec3 wet(vec3 c, float y){ float d=clamp(-y,0.,1.); c*=exp(-d*vec3(1.7,.55,.75)); return mix(c, mix(uShallow,uDeep,smoothstep(0.,.55,d)), 1.-exp(-d*(1.9+2.4*uMurk))); }
   vec3 lit(vec3 c, vec3 n, float on){ float w=max(0.,(dot(n,uLight)+.25)/1.25); return c*(uAmbient*(.65+.35*n.y)+uLightCol*uPower*w*on); }
   float shine(vec3 n, float p){ return pow(max(0.,dot(n,normalize(uLight+vec3(0.,1.,0.)))),p); }
   vec3 bump(vec3 pos, vec3 n, float h, float k){ vec3 px=dFdx(pos), py=dFdy(pos); vec3 a=cross(py,n), b=cross(n,px); float d=dot(px,a); vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b); return normalize(abs(d)*n-k*g+1e-9*n); }

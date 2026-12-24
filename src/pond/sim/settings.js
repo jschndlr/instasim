@@ -13,6 +13,7 @@ export const SETTINGS = [
   s('Seasons', 'leaves', 'Falling leaves', 0, 2, 0.1, 1, '×'),
   s('Seasons', 'snow', 'Snow', 0, 2, 0.1, 1, '×'),
   s('Seasons', 'ice', 'Freeze-over', 0, 1, 0.05, 0.9),
+  s('Seasons', 'dirt', 'Pond gets dirty', 0, 2, 0.1, 1, '×'),
   s('Seasons', 'visits', 'Rare events', 0, 4, 0.25, 1, '×'),
 ];
 

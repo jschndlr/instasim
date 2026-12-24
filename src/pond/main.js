@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import pond, { dayOfYear } from './sim/pond.js';
 import { pondEvents } from './sim/events/index.js';
 import { koiLength, VARIETIES } from './sim/koi.js';
+import { VIEW_W, VIEW_H } from './sim/shape.js';
 import { createRng } from '../engine/rng.js';
 import { SETTINGS } from './sim/settings.js';
 import { styles } from './styles/index.js';
@@ -107,6 +108,49 @@ buttons('seasons', [[110, 'Spring'], [201, 'Summer'], [293, 'Autumn'], [19, 'Win
   pond.skipTo(state, doy, rng, () => {}, settings);
   showFacts();
 }, false);
+// ---------- your hand ----------
+let tool = 'touch';
+let scrolls = true; // until a tool is picked, swiping up on a phone still scrolls the page
+function setTool(id) {
+  tool = tool === id && !scrolls ? null : id;
+  scrolls = false;
+  pond.setHand(state, null);
+  showTool();
+}
+function showTool() {
+  press('tools', tool);
+  $('view').style.touchAction = !tool ? 'auto' : scrolls ? 'pan-y' : 'none';
+  $('view').style.cursor = { touch: 'pointer', feed: 'copy', net: 'none' }[tool] ?? 'default';
+}
+buttons('tools', [['touch', 'Touch'], ['feed', 'Feed'], ['net', 'Net']], setTool);
+showTool();
+let finger = null; // the one pointer that is pressed
+function hand(e, down) {
+  if (!tool) return;
+  const r = $('view').getBoundingClientRect();
+  pond.setHand(state, { tool, x: ((e.clientX - r.left) / r.width - 0.5) * VIEW_W, z: ((e.clientY - r.top) / r.height - 0.5) * VIEW_H, down });
+}
+function letGo(e, stay) {
+  if (finger !== e.pointerId) return;
+  finger = null;
+  if (stay && e.pointerType === 'mouse') hand(e, false);
+  else pond.setHand(state, null);
+}
+$('view').onpointerdown = (e) => {
+  if (finger !== null || !tool || e.button) return;
+  finger = e.pointerId;
+  $('view').setPointerCapture(e.pointerId);
+  hand(e, true);
+};
+$('view').onpointermove = (e) => {
+  if (finger === e.pointerId) hand(e, true);
+  else if (finger === null && e.pointerType === 'mouse') hand(e, false);
+};
+$('view').onpointerup = (e) => letGo(e, true);
+$('view').onpointercancel = (e) => letGo(e, false);
+$('view').onpointerleave = () => finger === null && pond.setHand(state, null);
+$('view').oncontextmenu = (e) => e.preventDefault();
+
 $('feed').onclick = () => {
   if (!pond.feed(state, rng)) note('The pond is frozen');
 };
@@ -148,6 +192,7 @@ $('reset').onclick = () => {
 $('restart').onclick = restart;
 const controls = (on) => {
   $('panel').hidden = !on;
+  $('tools').hidden = !on; // the chosen tool still works, for clean recordings
   $('show').hidden = on;
 };
 $('hide').onclick = () => controls(false);
@@ -172,10 +217,12 @@ function showFacts() {
   const day = Math.floor((state.hours - (startHours - (startHours % 24))) / 24) + 1;
   $('when').textContent = `Day ${day.toLocaleString('en')} · ${fx.season.name}${speed > 2.4 ? '' : ` · ${clock}`}`;
   if (document.activeElement !== $('hour') || speed > 0.01) $('hour').value = h;
+  const m = state.murk;
+  $('water').textContent = `Water: ${m < 0.08 ? 'crystal clear' : m < 0.2 ? 'clear' : m < 0.38 ? 'a little cloudy' : 'green, needs a clean'}`;
   $('koi').replaceChildren(...state.koi.map((k) => {
     const li = document.createElement('li');
     const info = document.createElement('span');
-    info.textContent = `${VARIETIES[k.variety].label}, ${age(k.ageDays)}, ${Math.round(koiLength(k) * 100)} cm`;
+    info.textContent = `${VARIETIES[k.variety].label}, ${age(k.ageDays)}, ${Math.round(koiLength(k) * 100)} cm, ${k.trust < 0.3 ? 'shy' : k.trust < 0.6 ? 'curious' : 'friendly'}`;
     li.append(k.name, info);
     return li;
   }));

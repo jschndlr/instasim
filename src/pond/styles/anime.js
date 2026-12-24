@@ -16,13 +16,14 @@ export default {
   bloomCut: 0.86,
   shadowBlur: 0.7,
   koi: { white: [1, 0.98, 0.95], red: [0.97, 0.27, 0.13], black: [0.13, 0.13, 0.2], gold: [1, 0.79, 0.25], amber: [1, 0.62, 0.16], baby: [0.98, 0.83, 0.62] },
-  skins: { frog: [0.86, 0.72, 0.3], frogLeg: [0.78, 0.62, 0.27], turtle: [0.45, 0.62, 0.34], shell: [0.5, 0.42, 0.24], eye: [0.08, 0.07, 0.1] },
+  netColor: 'vec3(1.)',
+  skins: { wood: [0.78, 0.56, 0.32], frog: [0.86, 0.72, 0.3], frogLeg: [0.78, 0.62, 0.27], turtle: [0.45, 0.62, 0.34], shell: [0.5, 0.42, 0.24], eye: [0.08, 0.07, 0.1] },
   palette: (light, season, rain) => blend(keys, light, season, rain),
 
   lib: /* glsl */ `
   const vec3 INK=vec3(.10,.09,.17);
   vec3 lit(vec3 c, float on){ return c*(uAmbient+uLightCol*uPower*on); }
-  vec3 wet(vec3 c, float y){ float d=clamp(-y,0.,1.); return mix(c*mix(vec3(1.),vec3(.82,.97,1.),d*2.), mix(uShallow,uDeep,smoothstep(0.,.62,d)), 1.-exp(-d*1.75)); }
+  vec3 wet(vec3 c, float y){ float d=clamp(-y,0.,1.); return mix(c*mix(vec3(1.),vec3(.82,.97,1.),d*2.), mix(uShallow,uDeep,smoothstep(0.,.62,d)), 1.-exp(-d*(1.75+2.2*uMurk))); }
   float cel(float v, float at){ float w=max(fwidth(v),.012); return smoothstep(at-w,at+w,v); }
   `,
 

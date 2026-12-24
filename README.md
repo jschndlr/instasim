@@ -167,6 +167,8 @@ part of the "Day 1 of…" page yet: the pond itself is not saved (slider positio
   and gives way to others. They have babies that mix their patterns, grow for decades and die of old age.
 - **Seasons**: petals in spring, falling leaves in autumn, snow and ice in winter (some winters are harder). The season
   buttons jump ahead; the koi live through the days in between.
+- **Your hand**: Touch, Feed and Net buttons on the pond. A poke startles koi; a finger held still draws the curious ones.
+  Feeding and patience build trust. Leaves and algae build up over time and the net clears them.
 - **Sliders**: movement, life and seasons. They are listed in `src/pond/sim/settings.js`.
 - **Rare events**: frog, turtle and rain come by chance as time passes, or at the press of a button.
 

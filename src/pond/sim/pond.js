@@ -4,6 +4,8 @@
 import { makeKoi, koiLength, VARIETIES } from './koi.js';
 import { swim, dropFood, moveFood } from './swim.js';
 import { liveOn } from './family.js';
+import { gather, newLitter } from './litter.js';
+import { useHand } from './hand.js';
 import { SETTINGS, withDefaults } from './settings.js';
 import { createRng } from '../../engine/rng.js';
 import { createPlants, growPlants } from './plants.js';
@@ -31,6 +33,8 @@ export default {
         makeKoi(rng, { id: 'k3', name: 'Mochi', variety: 'kohaku', ageDays: 75, maxLength: 0.86, x: -0.35, z: -0.2 }),
       ],
       plants: createPlants(rng),
+      litter: Array.from({ length: 12 }, () => newLitter(rng, rng.next() < 0.6 ? 'petal' : 'leaf')),
+      murk: 0.1, // 0 clear .. 1 green
       seen: {},
       born: 0,
       names: ['Taro', 'Kin', 'Mochi'], // never used twice
@@ -39,7 +43,7 @@ export default {
 
   // Rebuilds the on-screen extras that are not saved.
   prepare(state, settings, rng) {
-    state.fx = { t: 0, lightHours: state.hours, rain: 0, events: [], quietUntil: 0, floaters: [], fireflies: [], food: [], nextFood: rng.range(20, 45) };
+    state.fx = { t: 0, lightHours: state.hours, rain: 0, events: [], quietUntil: 0, floaters: [], fireflies: [], food: [], hand: null, nextFood: rng.range(20, 45) };
     settle(state, rng, withDefaults(settings));
     for (let i = 0; i < 16; i++) state.fx.fireflies.push({ x: rng.range(-1.2, 1.2), y: rng.range(0.1, 0.4), z: rng.range(-2.2, 2.2), a: rng.angle(), blink: rng.range(0, 9), glow: 0 });
   },
@@ -59,6 +63,7 @@ export default {
         if (Math.floor(koiLength(k) * 10) > before) emit({ type: 'grew', koi: k.id, name: k.name, cm: Math.round(koiLength(k) * 100) });
       }
       growPlants(state.plants, days, season, rng);
+      gather(state, days, season, rng, set);
       liveOn(state, days, season, rng, emit, set);
       if (state.fx) rollEvents(state, days * set.visits, rng, emit);
       left -= h;
@@ -83,9 +88,10 @@ export default {
     // Someone feeds them now and then, by day and when there is no ice.
     fx.nextFood -= dt * set.appetite * 2 * fx.light.day * (fx.ice < 0.2 ? 1 : 0);
     if (fx.nextFood < 0) this.feed(state, rng);
+    useHand(state, dt, rng, emit);
     fx.food = moveFood(fx.food, dt, emit);
     const hurry = 1 + 0.2 * Math.min(1, rate / 3);
-    const around = { light: fx.light, rain: fx.rain, ice: fx.ice, food: fx.food, pads: state.plants.pads, settings: set, hurry };
+    const around = { light: fx.light, rain: fx.rain, ice: fx.ice, food: fx.food, hand: fx.hand, pads: state.plants.pads, settings: set, hurry };
     for (const k of state.koi) swim(k, state.koi, dt, rng, emit, around);
     // Leaves and snow keep up with a fast time-lapse, or a whole autumn would pass before one lands.
     moveFloaters(state, dt, rng, emit, set, 1 + Math.min(6, rate / 100));
@@ -101,6 +107,17 @@ export default {
 
   // An on-demand version of what tick() rolls by chance.
   trigger: startEvent,
+
+  // Where the person's hand is: { tool: 'touch' | 'feed' | 'net', x, z, down }, or null when it is away.
+  setHand(state, hand) {
+    const old = state.fx.hand;
+    if (!hand) {
+      if (old?.held) Object.assign(old, { down: false, gone: true }); // let the last step finish first
+      else state.fx.hand = null;
+    }
+    else if (!old || old.tool !== hand.tool || (hand.down && !old.down)) state.fx.hand = { px: hand.x, pz: hand.z, still: 0, trail: 0, next: 0, caught: [], count: 0, weed: 0, ...hand, fresh: hand.down, held: hand.down };
+    else Object.assign(old, hand, { gone: false });
+  },
 
   feed(state, rng) {
     if (state.fx.ice > 0.4) return false;
@@ -125,6 +142,12 @@ export default {
 
   describe(e) {
     if (e.type === 'born') return { text: `${e.name} was born to ${e.parents[0]} and ${e.parents[1]}`, important: true };
+    if (e.type === 'frozen') return { text: 'The pond is frozen', important: true };
+    if (e.type === 'netted') {
+      const bits = [e.count && `${e.count} ${e.count === 1 ? 'thing' : 'things'}`, e.weed && 'some duckweed'].filter(Boolean).join(' and ');
+      return { text: `You netted ${bits}`, important: true };
+    }
+    if (e.type === 'touched') return { text: `You touched ${e.name}`, important: true };
     if (e.type === 'passed') return { text: `${e.name} passed away at ${e.years}`, important: true };
     if (e.type === 'grew') return { text: `${e.name} is now ${e.cm} cm` };
     if (e.type === 'visit') return { text: { frog: 'A frog came to visit', turtle: 'A turtle passed through', rain: 'It started to rain' }[e.kind] ?? pondEvents[e.kind].label, important: true };

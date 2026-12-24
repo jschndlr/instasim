@@ -58,10 +58,17 @@ export function createPlants(rng) {
       if (pondF(x, z) < 0.96) weed.push({ x, z, r: rng.range(0.008, 0.018), rot: rng.angle(), tone: rng.next() });
     }
   }
-  return { pads, grass, reeds, weed };
+  return { pads, grass, reeds, weed, weedMost: weed.length };
 }
 
 export function growPlants(plants, days, season, rng) {
+  // Duckweed that was netted out grows back.
+  if (plants.weed.length < plants.weedMost && rng.next() < 1 - Math.exp(-days * 1.5 * (season.summer + season.spring))) {
+    const from = plants.weed.length && rng.next() < 0.8 ? rng.pick(plants.weed) : shorePoint(rng.angle(), 0.88);
+    const x = from.x + rng.range(-0.05, 0.05);
+    const z = from.z + rng.range(-0.05, 0.05);
+    if (pondF(x, z) < 0.96) plants.weed.push({ x, z, r: rng.range(0.008, 0.018), rot: rng.angle(), tone: rng.next() });
+  }
   const vigour = season.summer + season.spring * 0.8 + season.autumn * 0.25;
   const goal = 1 - 0.55 * season.winter;
   for (const p of plants.pads) p.grown += (goal - p.grown) * (1 - Math.exp(-days * (p.grown < goal ? 0.05 * vigour : 0.03)));

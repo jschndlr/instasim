@@ -95,4 +95,20 @@ function turtle(material) {
   };
 }
 
-export const creatures = { frog, turtle };
+function net(material, { netting }) {
+  const { group } = builder(material);
+  const add = (geo, m) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+  const wood = (geo) => Object.assign(add(geo, material('wood')).userData, { skin: 'wood' });
+  wood(new THREE.TorusGeometry(1, 0.055, 10, 48).rotateX(Math.PI / 2));
+  wood(new THREE.CylinderGeometry(0.075, 0.09, 14, 10).rotateZ(Math.PI / 2).translate(8, 0.25, 0));
+  const cloth = add(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2).translate(0, -0.03, 0), netting);
+  cloth.userData.noShadow = true;
+  return { group, pose() {} };
+}
+
+export const creatures = { frog, turtle, net };

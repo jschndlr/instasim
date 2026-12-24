@@ -3,7 +3,7 @@
 
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
-uniform float uTime, uDay, uNight, uGolden, uPower, uRain, uAutumn, uWinter, uSummer, uMorning, uIce, uSnow;
+uniform float uTime, uDay, uNight, uGolden, uPower, uRain, uAutumn, uWinter, uSummer, uMorning, uIce, uSnow, uMurk;
 uniform vec3 uLight, uLightCol, uAmbient, uShallow, uDeep, uSky;
 uniform vec2 uExt;
 float hash1(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }

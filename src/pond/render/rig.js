@@ -9,6 +9,7 @@ import { creatures } from './creatures.js';
 import { createRng } from '../../engine/rng.js';
 import { ROCKS, VIEW_H } from '../sim/shape.js';
 import { spinePoints, koiLength, patternAmount, grownness, VARIETIES, SPINE } from '../sim/koi.js';
+import { NET_R } from '../sim/hand.js';
 import { padPosition, MAX_PADS } from '../sim/plants.js';
 
 THREE.ColorManagement.enabled = false; // the looks do their own colour maths
@@ -50,7 +51,7 @@ export function createRig(renderer, look) {
   // ---------- materials ----------
   const u = {
     uTime: { value: 0 }, uDay: { value: 1 }, uNight: { value: 0 }, uGolden: { value: 0 }, uPower: { value: 1 }, uRain: { value: 0 }, uMorning: { value: 0 },
-    uAutumn: { value: 0 }, uWinter: { value: 0 }, uSummer: { value: 0 }, uIce: { value: 0 }, uSnow: { value: 0 },
+    uAutumn: { value: 0 }, uWinter: { value: 0 }, uSummer: { value: 0 }, uIce: { value: 0 }, uSnow: { value: 0 }, uMurk: { value: 0 },
     uLight: { value: V([0, 1, 0]) }, uLightCol: { value: V([1, 1, 1]) }, uAmbient: { value: V([1, 1, 1]) }, uShallow: { value: V([0, 1, 1]) }, uDeep: { value: V([0, 0, 1]) }, uSky: { value: V([1, 1, 1]) },
     uExt: { value: EXT }, uShadowTex: { value: null }, uCausticTex: { value: null }, uWaveTex: { value: null },
     uFloorTex: { value: floorMap.texture }, uUnder: { value: under.texture }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -157,11 +158,15 @@ export function createRig(renderer, look) {
   const wetShadow = shadowMaterial('creature', 1, 0);
   const dryShadow = shadowMaterial('creature', 0, 1, {}, 1); // blue: falls on lily pads too
   const creatureEdge = look.outline ? material('outline', {}, { vert: 'creature', three: { side: THREE.BackSide, defines: { OUTLINE: 1 } } }) : null;
+  const netting = keep(new THREE.ShaderMaterial({
+    uniforms: u, vertexShader: COMMON + VERT.creature, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    fragmentShader: `${FRAG_COMMON} varying vec3 vL; void main(){ vec2 q=vec2(vL.x+vL.z,vL.x-vL.z)*6.5; vec2 g=abs(fract(q)-.5)/fwidth(q); float l=1.-smoothstep(.5,1.4,min(g.x,g.y)); gl_FragColor=vec4(${look.netColor}*(uAmbient+uLightCol*uPower*.6),mix(.10,.72,l)); }`,
+  }));
   const visitors = new Map();
   function visitor(kind) {
-    const v = creatures[kind](skin);
+    const v = creatures[kind](skin, { netting });
     if (creatureEdge) for (const m of [...v.group.children]) {
-      if (m.userData.skin === 'eye') continue;
+      if (m.userData.skin === 'eye' || !m.userData.skin) continue;
       const e = new THREE.Mesh(m.geometry, creatureEdge);
       e.frustumCulled = false;
       e.userData.edge = true;
@@ -232,6 +237,11 @@ export function createRig(renderer, look) {
     set('uSummer', season.summer);
     u.uLight.value.set(light.dir.x, light.dir.y, light.dir.z);
     const pal = look.palette(light, season, rain);
+    set('uMurk', state.murk);
+    for (const c of [pal.shallow, pal.deep]) {
+      const l = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
+      [0.95, 1.12, 0.42].forEach((t, i) => (c[i] += (l * t - c[i]) * state.murk * 0.8));
+    }
     u.uLightCol.value.set(...pal.light);
     u.uAmbient.value.set(...pal.ambient);
     u.uShallow.value.set(...pal.shallow);
@@ -276,13 +286,19 @@ export function createRig(renderer, look) {
     grass.fill(G, (b) => [b.x, b.y, b.z, b.h * (1 - 0.45 * season.winter)], (b) => [b.a, b.w, b.tone, 1]);
     reeds.fill(R, (b) => [b.x, b.y, b.z, b.h * (1 - 0.35 * season.winter)], (b) => [b.a, b.w, b.tone, 0]);
     const kinds = { petal: 0, leaf: 1, snow: 2, food: 3 };
-    const bits = [...fx.food.map((f) => ({ ...f, kind: 'food', size: 1, age: 1, life: 1 + f.left })), ...fx.floaters];
+    const loose = 1 - fx.ice;
+    const lying = state.litter.map((o) => ({ ...o, x: o.x + Math.sin(fx.t * 0.3 + o.tone * 20) * 0.012 * loose, z: o.z + Math.cos(fx.t * 0.26 + o.tone * 30) * 0.012 * loose, a: o.a + Math.sin(fx.t * 0.2 + o.tone * 9) * 0.1 * loose, y: 0, age: 1, life: 9 }));
+    const h = fx.hand?.tool === 'net' ? fx.hand : null;
+    const lift = h?.down ? 0.012 : 0.09;
+    if (h) for (const o of h.caught) lying.push({ ...o, x: h.x + o.dx, y: lift, z: h.z + o.dz, age: 1, life: 9 });
+    const bits = [...fx.food.map((f) => ({ ...f, kind: 'food', size: 1, age: 1, life: 1 + f.left })), ...lying, ...fx.floaters];
     floaters.fill(bits, (f) => [f.x, f.y, f.z, f.size], (f) => [f.a, f.tone, kinds[f.kind] + (f.kind === 'leaf' && f.tone > 0.55 ? 0.05 : 0), Math.min(1, f.age, (f.life - f.age) / 4)]);
     flies.fill(fx.fireflies, (f) => [f.x, f.y, f.z, f.glow]);
     rainMesh.visible = rain > 0.02;
 
     const here = new Set();
-    for (const ev of fx.events) {
+    const guests = h ? [...fx.events, { kind: 'net', x: h.x, y: lift, z: h.z, size: NET_R, heading: 0.95 }] : fx.events;
+    for (const ev of guests) {
       if (!creatures[ev.kind]) continue;
       here.add(ev.kind);
       if (!visitors.has(ev.kind)) visitors.set(ev.kind, visitor(ev.kind));
@@ -310,11 +326,13 @@ export function createRig(renderer, look) {
       const was = meshes.map((m) => m.material);
       meshes.forEach((m) => {
         m.material = v.wet ? wetShadow : dryShadow;
+        m.visible = !m.userData.noShadow;
         m.children.forEach((c) => (c.visible = false));
       });
       renderer.render(v.group, camera);
       meshes.forEach((m, i) => {
         m.material = was[i];
+        m.visible = true;
         m.children.forEach((c) => (c.visible = true));
       });
     }
@@ -335,6 +353,7 @@ export function createRig(renderer, look) {
     // Things that touched the water, straight from the pond's events.
     onEvent(e) {
       if (e.type === 'splash') disturb(e.x, e.z, 0.9 * e.power, 0.05);
+      if (e.type === 'poke') disturb(e.x, e.z, e.power, 0.035);
       if (e.type === 'touch') disturb(e.x, e.z, e.power, 0.022);
       if (e.type === 'kiss') disturb(e.x, e.z, 0.7 * e.power, 0.028);
     },

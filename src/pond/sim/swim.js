@@ -14,6 +14,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const newMind = (rng) => ({
   mood: 'drift', moodLeft: rng.range(3, 20), friend: null, side: 1, spot: null,
   wander: 0, depth: rng.range(0.25, 0.8), kiss: rng.range(15, 60),
+  fright: 0, away: 0, trust: rng.range(0.15, 0.4), // trust grows when it is fed and when a hand stays still
   temper: rng.range(0.8, 1.2), shy: rng.range(0.7, 1.3), // each koi is a little different
 });
 
@@ -53,9 +54,9 @@ function newMood(k, all, rng, { light, ice, pads, settings }) {
   }
 }
 
-// One on-screen step. ctx: { light, rain, ice, food, pads, settings, hurry }
+// One on-screen step. ctx: { light, rain, ice, food, hand, pads, settings, hurry }
 export function swim(k, all, dt, rng, emit, ctx) {
-  const { light, rain, ice, food, settings, hurry = 1 } = ctx;
+  const { light, rain, ice, food, hand, settings, hurry = 1 } = ctx;
   const len = koiLength(k);
   const young = 1 - grownness(k);
   k.moodLeft -= dt;
@@ -86,13 +87,26 @@ export function swim(k, all, dt, rng, emit, ctx) {
       bite = f;
     }
   }
-  if (bite) {
+  // A finger held still in the water: the bolder ones come and look.
+  const finger = hand?.tool === 'touch' && hand.still > 1.2 && ice < 0.4 ? Math.hypot(hand.x - nose.x, hand.z - nose.z) : Infinity;
+  const curious = !bite && finger < 0.5 + 1.6 * k.trust;
+  if (curious) {
+    const off = wrap(Math.atan2(hand.z - nose.z, hand.x - nose.x) - k.heading);
+    want = off * 1.2;
+    pace = finger < 0.05 ? 0.03 : 1.2 * Math.max(0.12, Math.cos(off)) * smooth(0, 0.3, finger + 0.05);
+    goalY = finger < 0.5 ? -0.05 - len * 0.03 : null;
+    if (finger < 0.12) {
+      k.trust = Math.min(1, k.trust + dt * 0.004);
+      k.kiss -= dt * 12;
+    }
+  } else if (bite) {
     const off = wrap(Math.atan2(bite.z - nose.z, bite.x - nose.x) - k.heading);
     want = off * 1.3;
     pace = 1.35 * Math.max(0.12, Math.cos(off));
     goalY = best < 0.45 ? -0.03 - len * 0.03 : null;
     if (best < 0.035 + len * 0.045 && k.y > -0.2) {
       bite.eaten = true;
+      k.trust = Math.min(1, k.trust + 0.006);
       emit({ type: 'kiss', x: bite.x, z: bite.z, power: 0.2 + len * 0.3, koi: k.id });
     }
   } else if (k.mood === 'hover') {
@@ -153,16 +167,23 @@ export function swim(k, all, dt, rng, emit, ctx) {
     lift += (k.y === o.y ? k.id > o.id : k.y > o.y) ? close * 0.14 : -close * 0.14;
   }
 
-  const nimble = (0.3 + 0.22 * young) * (bite ? 1.4 : 1) * Math.sqrt(settings.swimSpeed);
-  k.turn += (clamp(want * 0.4, -nimble, nimble) - k.turn) * Math.min(1, dt * 0.9);
+  // Startled: a quick turn and a burst away, that soon fades into a glide.
+  if (k.fright > 0) {
+    want += (wrap(k.away - k.heading) * 2 - want) * (1 - shore) * Math.min(1, k.fright * 2);
+    pace = Math.max(pace, 1 + 3.6 * k.fright);
+    goalY = -0.45;
+    k.fright = Math.max(0, k.fright - dt * 0.55);
+  }
+  const nimble = (0.3 + 0.22 * young + 1.5 * k.fright) * (bite || curious ? 1.4 : 1) * Math.sqrt(settings.swimSpeed);
+  k.turn += (clamp(want * 0.4, -nimble, nimble) - k.turn) * Math.min(1, dt * (0.9 + 4 * k.fright));
   k.heading = wrap(k.heading + k.turn * dt * hurry);
 
   // One or two soft tail beats, then a long glide.
   k.beat -= dt * hurry;
   if (k.beat < 0) k.beat = rng.range(5, 11) * k.temper;
-  const push = smooth(3.4, 2.2, k.beat) * smooth(0, 1, k.beat);
-  k.thrust += ((0.12 + 0.6 * push) * Math.min(1.2, 0.3 + pace * 0.7) - k.thrust) * Math.min(1, dt * 1.4);
-  k.speed += (cruise * pace * (0.75 + 0.5 * push + 0.1 * rain) - k.speed) * Math.min(1, dt * 0.55);
+  const push = Math.max(k.fright, smooth(3.4, 2.2, k.beat) * smooth(0, 1, k.beat));
+  k.thrust += ((0.12 + 0.6 * push) * Math.min(1.2, 0.3 + pace * 0.7) - k.thrust) * Math.min(1, dt * (1.4 + 5 * k.fright));
+  k.speed += (cruise * pace * (0.75 + 0.5 * push + 0.1 * rain) - k.speed) * Math.min(1, dt * (0.55 + 4 * k.fright));
   k.phase += dt * hurry * (1 + 3.4 * k.thrust + 1.1 * young);
   k.amp += (0.11 + 0.5 * k.thrust - k.amp) * Math.min(1, dt * 1.2);
   k.fin += (1 - Math.min(1, k.thrust * 1.3) - k.fin) * Math.min(1, dt);
@@ -178,14 +199,14 @@ export function swim(k, all, dt, rng, emit, ctx) {
   k.kiss -= dt;
   const deepest = floorY(k.x, k.z) + 0.05 + len * 0.09;
   let y = goalY ?? -0.07 + (deepest + 0.07) * clamp(k.depth + 0.25 * light.night + 0.4 * ice, 0, 1);
-  if (k.kiss < 4 && ice < 0.3) y = -0.035 - len * 0.03;
+  if (k.kiss < 4 && ice < 0.3 && !k.fright) y = -0.035 - len * 0.03;
   if (k.kiss < 0) {
     k.kiss = rng.range(35, 100);
-    if (k.mood === 'nibble' && !bite) k.kiss = rng.range(24, 50);
-    if (ice < 0.3) emit({ type: 'kiss', x: nose.x, z: nose.z, power: (k.mood === 'nibble' ? 0.15 : 0.3) + len * 0.4, koi: k.id });
+    if ((k.mood === 'nibble' && !bite) || curious) k.kiss = rng.range(24, 50);
+    if (ice < 0.3) emit({ type: 'kiss', x: nose.x, z: nose.z, power: (k.mood === 'nibble' || curious ? 0.15 : 0.3) + len * 0.4, koi: k.id });
   }
   y = Math.max(y + lift, deepest);
-  k.y += (Math.min(-0.03 - 0.05 * ice, y) - k.y) * Math.min(1, dt * 0.4);
+  k.y += (Math.min(-0.03 - 0.05 * ice, y) - k.y) * Math.min(1, dt * (0.4 + k.fright));
 }
 
 // A handful of food, floating in one place for a while.

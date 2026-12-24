@@ -171,3 +171,84 @@ test('pond: it freezes in winter, leaves fall in autumn, and nobody eats through
     ice = state.fx.ice;
   }
 });
+
+const play = (state, rng, seconds, emit = nop) => {
+  for (let i = 0; i < seconds * 60; i++) pond.animate(state, 1 / 60, rng, emit, {});
+};
+
+test('pond hand: a poke sends a koi away, then it calms down', () => {
+  const { state, rng } = world('poke');
+  play(state, rng, 5);
+  const k = state.koi[0];
+  k.trust = 0.2;
+  const at = { x: k.x, z: k.z };
+  const seen = [];
+  pond.setHand(state, { tool: 'touch', ...at, down: true });
+  play(state, rng, 1.5, (e) => seen.push(e.type));
+  assert.ok(seen.includes('touched') && seen.includes('poke'));
+  assert.ok(k.speed > 0.15, `darts at ${k.speed}`);
+  pond.setHand(state, null);
+  play(state, rng, 12);
+  assert.ok(k.speed < 0.14 && k.fright === 0, `calm again at ${k.speed}`);
+  assert.ok(Math.hypot(k.x - at.x, k.z - at.z) > 0.25);
+});
+
+test('pond hand: koi come to a still finger, and feeding builds trust', () => {
+  const { state, rng } = world('friend');
+  state.fx.nextFood = 1e9;
+  for (const k of state.koi) k.trust = 0.7;
+  pond.setHand(state, { tool: 'touch', x: 0, z: 0, down: true });
+  let nearest = 9;
+  for (let i = 0; i < 40; i++) {
+    play(state, rng, 1);
+    nearest = Math.min(nearest, ...state.koi.map((k) => Math.hypot(k.x, k.z) - koiLength(k) * 0.28));
+  }
+  assert.ok(nearest < 0.12, `closest ${nearest}`);
+  const before = state.koi.map((k) => k.trust);
+  pond.setHand(state, { tool: 'feed', x: 0, z: 0, down: true });
+  play(state, rng, 3);
+  assert.ok(state.fx.food.length > 5); // the koi already there eat some as it lands
+  pond.setHand(state, null);
+  play(state, rng, 40);
+  assert.ok(state.koi.some((k, i) => k.trust > before[i] + 0.01));
+});
+
+test('pond hand: the net clears leaves and the water', () => {
+  const { state, rng } = world('net');
+  pond.skipTo(state, 320, rng, nop, {});
+  const had = state.litter.length;
+  const murk = state.murk;
+  assert.ok(had > 25 && murk > 0.12, `${had} leaves, murk ${murk}`);
+  for (let z = -2.2; z <= 2.2; z += 0.15) for (let x = -1.3; x <= 1.3; x += 0.1) {
+    pond.setHand(state, { tool: 'net', x, z, down: true });
+    play(state, rng, 1 / 60);
+  }
+  assert.ok(state.litter.length < had / 5, `${state.litter.length} left of ${had}`);
+  assert.ok(state.murk < murk * 0.6, `murk ${murk} to ${state.murk}`);
+  finite(state);
+  // Nothing to scoop or feed through ice.
+  pond.skipTo(state, 19, rng, nop, {});
+  const seen = [];
+  pond.setHand(state, null);
+  pond.setHand(state, { tool: 'net', x: 0, z: 0, down: true });
+  play(state, rng, 0.1, (e) => seen.push(e.type));
+  assert.deepEqual(seen.filter((t) => t === 'frozen'), ['frozen']);
+});
+
+test('pond hand: a tap shorter than a frame and one fast stroke both count', () => {
+  const { state, rng } = world('quick');
+  const seen = [];
+  pond.setHand(state, { tool: 'touch', x: 0, z: 0, down: true });
+  pond.setHand(state, null);
+  play(state, rng, 0.1, (e) => seen.push(e.type));
+  assert.equal(seen.filter((t) => t === 'poke').length, 1);
+  assert.equal(state.fx.hand, null);
+  state.litter = [-1, -0.5, 0, 0.5, 1].map((z) => ({ kind: 'leaf', x: 0, z, a: 0, tone: 0.5, size: 1 }));
+  pond.setHand(state, { tool: 'net', x: 0, z: -1.2, down: true });
+  play(state, rng, 1 / 60);
+  pond.setHand(state, { tool: 'net', x: 0, z: 1.2, down: true });
+  pond.setHand(state, { tool: 'net', x: 0, z: 1.2, down: false });
+  play(state, rng, 0.1, (e) => seen.push(e.type));
+  assert.equal(state.litter.length, 0);
+  assert.equal(seen.filter((t) => t === 'netted').length, 1);
+});

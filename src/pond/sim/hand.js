@@ -2,9 +2,11 @@
 // (pond.setHand); this works out what that does to the water, the koi and the litter.
 //   touch  a tap ripples the water and startles koi close by; a still finger makes them curious
 //   feed   sprinkles food for as long as it is held
+//   decor  picks up a stone, lily pad or decoration and moves it
 //   net    scoops up leaves, petals, duckweed and old food, and clears the water
 import { pondF } from './shape.js';
 import { spinePoints, koiLength } from './koi.js';
+import { pickAt, thing, moveTo } from './decor.js';
 
 export const NET_R = 0.17;
 const FROZEN = 0.4;
@@ -42,6 +44,12 @@ export function useHand(state, dt, rng, emit) {
   if (h.held) act(state, h, dt, rng, emit);
   if (!h.down && h.held) {
     h.held = false;
+    const put = thing(state, h.grab);
+    if (put) {
+      const wet = pondF(put.x, put.z) < 0.98 && state.fx.ice < FROZEN;
+      emit({ type: 'placed', x: put.x, z: put.z, power: wet && h.carried > 0.03 ? (h.grab.type === 'pad' ? 0.15 : 0.45) : 0 });
+    }
+    h.grab = null;
     if (h.count + h.weed) emit({ type: 'netted', count: h.count, weed: h.weed });
     h.caught = [];
     h.count = h.weed = 0;
@@ -62,6 +70,22 @@ function act(state, h, dt, rng, emit) {
   const frozen = fx.ice > FROZEN;
   const fresh = h.fresh;
   h.fresh = false;
+  if (h.tool === 'decor') {
+    if (fresh) {
+      // Where it was pressed, which on a slow frame is not where it is now.
+      h.grab = fx.selected = pickAt(state, ox, oz);
+      const o = thing(state, h.grab);
+      h.carried = 0;
+      if (o) Object.assign(h, { dx: o.x - ox, dz: o.z - oz });
+    }
+    if (h.grab && moved) {
+      h.carried += moved;
+      moveTo(state, h.grab, h.x + h.dx, h.z + h.dz);
+      // Koi make way for something big coming through.
+      if (h.grab.type !== 'pad') for (const k of state.koi) if (k.fright < 0.1 && Math.hypot(k.x - h.x, k.z - h.z) < 0.3) startle(k, h.x, h.z, 0.4);
+    }
+    return;
+  }
   if (!inWater) return;
   if (h.tool !== 'touch' && frozen) {
     if (fresh) emit({ type: 'frozen' });

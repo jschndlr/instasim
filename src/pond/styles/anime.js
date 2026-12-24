@@ -17,7 +17,9 @@ export default {
   shadowBlur: 0.7,
   koi: { white: [1, 0.98, 0.95], red: [0.97, 0.27, 0.13], black: [0.13, 0.13, 0.2], gold: [1, 0.79, 0.25], amber: [1, 0.62, 0.16], baby: [0.98, 0.83, 0.62] },
   netColor: 'vec3(1.)',
-  skins: { wood: [0.78, 0.56, 0.32], frog: [0.86, 0.72, 0.3], frogLeg: [0.78, 0.62, 0.27], turtle: [0.45, 0.62, 0.34], shell: [0.5, 0.42, 0.24], eye: [0.08, 0.07, 0.1] },
+  lampLight: 'vec3(1.,.58,.22)*.95',
+  ringLight: 'vec3(1.,.95,.8)*.8',
+  skins: { stone: [0.72, 0.71, 0.76], plank: [0.72, 0.5, 0.33], red: [0.88, 0.27, 0.2], bamboo: [0.62, 0.74, 0.34], paper: [1, 0.93, 0.76], flame: [1.3, 0.85, 0.35], stream: [0.85, 0.96, 1], wood: [0.78, 0.56, 0.32], frog: [0.86, 0.72, 0.3], frogLeg: [0.78, 0.62, 0.27], turtle: [0.45, 0.62, 0.34], shell: [0.5, 0.42, 0.24], eye: [0.08, 0.07, 0.1] },
   palette: (light, season, rain) => blend(keys, light, season, rain),
 
   lib: /* glsl */ `
@@ -117,6 +119,7 @@ export default {
       if(uKind>.5&&uKind<1.5){ vec2 q=vL.xz*vec2(2.6,2.3); vec4 h=voronoi(q+vec2(.5),-1.); c=mix(c,vec3(.68,.56,.28),smoothstep(.1,.3,h.y)); c=mix(c,vec3(.24,.2,.16),1.-smoothstep(.05,.1,h.y)); c=mix(c,vec3(.8,.66,.3),smoothstep(.86,.9,length(vL.xz))); }
       else if(uKind<2.5&&uKind>1.5){ c=mix(c,vec3(.98,.93,.62),1.-smoothstep(.05,.09,abs(vL.z))); c=mix(c,vec3(.5,.4,.16),smoothstep(.62,.66,noise(vL.xz*4.+2.))*step(.12,abs(vL.z))); }
       else if(uKind>2.5&&uKind<3.5) c=mix(c,vec3(.93,.83,.4),smoothstep(.62,.7,noise(vL.xz*vec2(2.,7.)+3.)));
+      if(uKind<-.5) c=mix(c,vec3(.97,.98,1.),cel(n.y+.45*(fbm(vP.xz*11.)-.5)+uSnow*.6,1.22)*step(.02,uSnow));
       bool w=vP.y<-.005; float on=w?sunlight(vP,0.):1.; c*=mix(vec3(.72,.72,.88),vec3(1.),cel(d,.55)); c=lit(c,cel(d,.55)*on); if(uKind>3.5) c=mix(c,vec3(1.),step(.86,dot(n,normalize(vec3(-.4,.8,-.3))))); 
       if(w) c+=caustics(vP)*on*uLightCol*uPower*.3; gl_FragColor=vec4(w?wet(c,vP.y*.55):c,1.); }`,
 

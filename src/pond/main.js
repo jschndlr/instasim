@@ -6,6 +6,7 @@ import { koiLength, VARIETIES } from './sim/koi.js';
 import { VIEW_W, VIEW_H } from './sim/shape.js';
 import { createRng } from '../engine/rng.js';
 import { SETTINGS } from './sim/settings.js';
+import { DECOR } from './sim/decor.js';
 import { styles } from './styles/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,11 +47,26 @@ const keepSettings = () => {
   } catch {}
 };
 
+// What was decorated, kept between visits: the stones, the decorations and the moved lily pads.
+const LAYOUT = 'instasim.pond.layout';
+let layout = null;
+try {
+  layout = JSON.parse(localStorage.getItem(LAYOUT));
+} catch {}
+function keepLayout(value = pond.saveLayout(state)) {
+  layout = value;
+  try {
+    if (value) localStorage.setItem(LAYOUT, JSON.stringify(value));
+    else localStorage.removeItem(LAYOUT);
+  } catch {}
+}
+
 function restart() {
   rng = createRng('pond-1');
   state = pond.create(settings, rng);
   startHours = state.hours;
   pond.prepare(state, settings, rng);
+  if (layout) pond.loadLayout(state, layout);
 }
 
 function resize() {
@@ -89,6 +105,7 @@ function note(text) {
 
 function onPondEvent(e) {
   style.onEvent(e);
+  if (e.type === 'placed') keepLayout();
   const d = pond.describe(e, state);
   if (d?.text && (d.important || speed > 1)) note(d.text);
 }
@@ -115,14 +132,44 @@ function setTool(id) {
   tool = tool === id && !scrolls ? null : id;
   scrolls = false;
   pond.setHand(state, null);
+  state.fx.selected = null;
+  showDecor();
   showTool();
 }
 function showTool() {
   press('tools', tool);
   $('view').style.touchAction = !tool ? 'auto' : scrolls ? 'pan-y' : 'none';
-  $('view').style.cursor = { touch: 'pointer', feed: 'copy', net: 'none' }[tool] ?? 'default';
+  $('view').style.cursor = { touch: 'pointer', feed: 'copy', net: 'none', decor: 'grab' }[tool] ?? 'default';
 }
-buttons('tools', [['touch', 'Touch'], ['feed', 'Feed'], ['net', 'Net']], setTool);
+buttons('tools', [['touch', 'Touch'], ['feed', 'Feed'], ['net', 'Net'], ['decor', 'Decorate']], setTool);
+// Under Decorate: things to add or, when something is selected, what to do with it.
+let shown = '';
+function showDecor() {
+  const chosen = tool === 'decor' ? state.fx.selected : null;
+  const now = tool !== 'decor' || $('tools').hidden ? '' : chosen ? chosen.type : 'add';
+  if (now === shown) return;
+  shown = now;
+  $('decor').hidden = !now;
+  $('decor').replaceChildren();
+  if (now === 'add') {
+    buttons('decor', [['stone', '+ Stone'], ...Object.entries(DECOR).map(([id, d]) => [id, `+ ${d.label}`])], (kind) => {
+      if (!pond.add(state, kind)) return note('The pond is full of decorations');
+      keepLayout();
+      showDecor();
+    }, false);
+  } else if (now) {
+    const edits = { turn: ['turn', Math.PI / 8], smaller: ['size', 1 / 1.15], bigger: ['size', 1.15], remove: ['remove'] };
+    const list = [['turn', 'Turn'], ...(now === 'pad' ? [] : [['smaller', 'Smaller'], ['bigger', 'Bigger'], ['remove', 'Remove']]), ['done', 'Done']];
+    buttons('decor', list, (id) => {
+      if (id === 'done') state.fx.selected = null;
+      else {
+        pond.change(state, ...edits[id]);
+        keepLayout();
+      }
+      showDecor();
+    }, false);
+  }
+}
 showTool();
 let finger = null; // the one pointer that is pressed
 function hand(e, down) {
@@ -189,10 +236,32 @@ $('reset').onclick = () => {
   sliders.forEach((show) => show());
   keepSettings();
 };
+let sure = null; // resetting the layout can't be undone, so it takes a second press
+const calm = () => {
+  clearTimeout(sure);
+  sure = null;
+  $('relayout').textContent = 'Reset layout';
+};
+$('relayout').onclick = () => {
+  if (!sure) {
+    $('relayout').textContent = 'Press again to reset layout';
+    sure = setTimeout(calm, 4000);
+    return;
+  }
+  calm();
+  const fresh = pond.create(settings, createRng('pond-1'));
+  pond.loadLayout(state, pond.saveLayout(fresh));
+  fresh.plants.pads.forEach((p, i) => Object.assign(state.plants.pads[i], { x: p.x, z: p.z, rot: p.rot, moved: false }));
+  state.fx.selected = null;
+  showDecor();
+  keepLayout(null);
+};
 $('restart').onclick = restart;
 const controls = (on) => {
   $('panel').hidden = !on;
   $('tools').hidden = !on; // the chosen tool still works, for clean recordings
+  state.fx.selected = null;
+  showDecor();
   $('show').hidden = on;
 };
 $('hide').onclick = () => controls(false);
@@ -252,6 +321,7 @@ function frame(now) {
   last = now;
   const dt = Math.min(0.05, Math.max(0.001, real));
   advance(dt);
+  showDecor();
   style.render(state, dt);
   // Drop the resolution a step on devices that can't keep up.
   if (!document.hidden && ++frames > 30 && real < 0.5) slow = slow * 0.97 + real * 0.03;

@@ -252,3 +252,83 @@ test('pond hand: a tap shorter than a frame and one fast stroke both count', () 
   assert.equal(state.litter.length, 0);
   assert.equal(seen.filter((t) => t === 'netted').length, 1);
 });
+
+const drag = (state, rng, from, to, emit = nop) => {
+  pond.setHand(state, { tool: 'decor', ...from, down: true });
+  play(state, rng, 1 / 60, emit);
+  for (let i = 1; i <= 20; i++) {
+    pond.setHand(state, { tool: 'decor', x: from.x + ((to.x - from.x) * i) / 20, z: from.z + ((to.z - from.z) * i) / 20, down: true });
+    play(state, rng, 1 / 60, emit);
+  }
+  pond.setHand(state, { tool: 'decor', ...to, down: false });
+  play(state, rng, 1 / 30, emit);
+};
+
+test('pond decor: stones, pads and decorations can be dragged, changed and removed', () => {
+  const { state, rng } = world('drag');
+  const seen = [];
+  const rock = state.rocks.find((r) => r.r > 0.2);
+  drag(state, rng, { x: rock.x, z: rock.z }, { x: 0.1, z: 0.2 }, (e) => seen.push(e.type));
+  assert.ok(Math.hypot(rock.x - 0.1, rock.z - 0.2) < 1e-6 && seen.includes('placed'));
+  assert.equal(state.fx.selected.id, rock.id);
+  const pad = state.plants.pads.find((p) => p.grown > 0.8);
+  drag(state, rng, { x: pad.x, z: pad.z }, { x: 5, z: 0 });
+  assert.ok(pondF(pad.x, pad.z) < 0.96, 'pads stay in the water');
+  for (const kind of ['stone', 'lantern', 'bridge', 'spout', 'lamp']) {
+    assert.ok(pond.add(state, kind));
+    const size = JSON.stringify(state.fx.selected);
+    assert.ok(pond.change(state, 'turn', 1) && pond.change(state, 'size', 1.2), size);
+  }
+  assert.equal(state.decor.length, 4);
+  assert.ok(pond.change(state, 'remove'));
+  assert.equal(state.decor.length, 3);
+  assert.equal(state.fx.selected, null);
+  finite(state);
+});
+
+test('pond decor: a drag that fits in one frame still moves the thing that was pressed', () => {
+  const { state, rng } = world('flick');
+  const rock = state.rocks.find((r) => r.r > 0.2);
+  pond.setHand(state, { tool: 'decor', x: rock.x, z: rock.z, down: true });
+  pond.setHand(state, { tool: 'decor', x: 0, z: 0, down: true });
+  pond.setHand(state, null);
+  play(state, rng, 1 / 60);
+  assert.ok(Math.hypot(rock.x, rock.z) < 1e-6);
+});
+
+test('pond decor: a layout survives a restart, and a broken one does no harm', () => {
+  const a = world('one').state;
+  pond.add(a, 'lantern');
+  a.rocks[3].x = 0.3;
+  a.plants.pads[2].moved = true;
+  a.plants.pads[2].x *= 0.9; // towards the middle, where a pad may be
+  const saved = JSON.parse(JSON.stringify(pond.saveLayout(a)));
+  const b = world('one').state;
+  assert.ok(pond.loadLayout(b, saved));
+  assert.deepEqual(JSON.parse(JSON.stringify(pond.saveLayout(b))), saved);
+  for (const bad of [null, 3, {}, { rocks: 1 }]) assert.equal(pond.loadLayout(b, bad), false);
+  const { state, rng } = world('odd');
+  pond.loadLayout(state, { rocks: [null, { x: 'a' }], decor: [{ kind: 'toString' }, null], pads: [{ i: 99, x: 0, z: 0, rot: 0 }] });
+  play(state, rng, 1);
+  assert.equal(state.rocks.length + state.decor.length, 0);
+});
+
+test('pond decor: koi swim around stones in the water, without jumping', () => {
+  const { state, rng } = world('around');
+  for (const [x, z] of [[0, 0], [0.45, 0.9], [-0.4, -0.9]]) {
+    pond.add(state, 'stone');
+    Object.assign(state.rocks.at(-1), { x, z, r: 0.2 });
+  }
+  let inside = 0;
+  let last = state.koi.map((k) => ({ x: k.x, z: k.z }));
+  for (let i = 0; i < 60 * 400; i++) {
+    pond.animate(state, 1 / 60, rng, nop, {});
+    state.koi.forEach((k, j) => {
+      assert.ok(Math.hypot(k.x - last[j].x, k.z - last[j].z) < 0.012, 'no jumps');
+      last[j] = { x: k.x, z: k.z };
+      if (i > 300 && state.rocks.slice(-3).some((r) => Math.hypot(r.x - k.x, r.z - k.z) < r.r)) inside++;
+    });
+  }
+  assert.ok(inside < 60, `${inside} frames inside a stone`);
+  assert.ok(state.koi.some((k) => k.speed > 0.01));
+});

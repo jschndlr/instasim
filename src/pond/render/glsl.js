@@ -132,6 +132,9 @@ export const VERT = {
       #endif
       vP=wp; vL=position; ${PROJECT} }`,
 
+  // A flat glow or ring: x, z in its own units.
+  halo: /* glsl */ `varying vec3 vP, vL; void main(){ vec3 wp=(modelMatrix*vec4(position,1.)).xyz; vP=wp; vL=position; ${PROJECT} }`,
+
   floater: /* glsl */ `attribute vec4 iPos, iRot; // rot: angle, tone, kind (0 petal, 1 or 1.05 leaf, 2 snow, 3 food), age fade
     varying vec3 vP; varying vec2 vQ; varying vec4 vFl;
     void main(){ vec2 q=position.xy; float c=cos(iRot.x), s=sin(iRot.x), k=iRot.z; float R=iPos.w*(k<.5?.02:k<1.5?.05:k<2.5?.012:.011);

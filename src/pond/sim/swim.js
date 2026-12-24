@@ -54,9 +54,9 @@ function newMood(k, all, rng, { light, ice, pads, settings }) {
   }
 }
 
-// One on-screen step. ctx: { light, rain, ice, food, hand, pads, settings, hurry }
+// One on-screen step. ctx: { light, rain, ice, food, hand, solid, pads, settings, hurry }
 export function swim(k, all, dt, rng, emit, ctx) {
-  const { light, rain, ice, food, hand, settings, hurry = 1 } = ctx;
+  const { light, rain, ice, food, hand, solid = [], settings, hurry = 1 } = ctx;
   const len = koiLength(k);
   const young = 1 - grownness(k);
   k.moodLeft -= dt;
@@ -165,6 +165,26 @@ export function swim(k, all, dt, rng, emit, ctx) {
     slipX -= (ox / (d + 0.02)) * touching * 0.035;
     slipZ -= (oz / (d + 0.02)) * touching * 0.035;
     lift += (k.y === o.y ? k.id > o.id : k.y > o.y) ? close * 0.14 : -close * 0.14;
+  }
+
+  // Swim around stones and lanterns that stand in the water.
+  for (const o of solid) {
+    const ox = o.x - k.x;
+    const oz = o.z - k.z;
+    const d = Math.hypot(ox, oz);
+    const wall = o.r + len * 0.13;
+    const near = wall + 0.1 + len * 0.42;
+    if (d >= near) continue;
+    const close = Math.min(1, (near - d) / (near - wall));
+    const at = wrap(Math.atan2(oz, ox) - k.heading);
+    const ahead = smooth(-0.25, 0.7, Math.cos(at));
+    want -= (Math.sign(at) || 1) * 2.4 * close * ahead * (bite || curious ? 0.4 : 1);
+    pace *= 1 - 0.55 * close * ahead * (bite ? 0.4 : 1);
+    if (d < wall) { // eased out, never jumped, also when a stone is put down on top of it
+      const out = Math.min(0.3, 0.06 + (wall - d) * 4);
+      slipX -= (d ? ox / d : 1) * out;
+      slipZ -= (d ? oz / d : 0) * out;
+    }
   }
 
   // Startled: a quick turn and a burst away, that soon fades into a glide.

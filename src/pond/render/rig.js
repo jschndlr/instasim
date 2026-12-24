@@ -7,9 +7,10 @@ import { COMMON, FRAG_COMMON, VERT, KOI, PAD, FLOATER } from './glsl.js';
 import * as geo from './geometry.js';
 import { creatures } from './creatures.js';
 import { createRng } from '../../engine/rng.js';
-import { ROCKS, VIEW_H } from '../sim/shape.js';
+import { VIEW_H } from '../sim/shape.js';
 import { spinePoints, koiLength, patternAmount, grownness, VARIETIES, SPINE } from '../sim/koi.js';
 import { NET_R } from '../sim/hand.js';
+import { MAX_ROCKS, thing, reach } from '../sim/decor.js';
 import { padPosition, MAX_PADS } from '../sim/plants.js';
 
 THREE.ColorManagement.enabled = false; // the looks do their own colour maths
@@ -98,10 +99,10 @@ export function createRig(renderer, look) {
   const rockMat = material('rock');
   const rockEdge = look.outline ? material('outline', {}, { vert: 'rock', three: { side: THREE.BackSide, defines: { OUTLINE: 1 } } }) : null;
   const rockShadow = shadowMaterial('rock', 0, 1);
+  const boulders = [];
   for (let k = 0; k < 5; k++) {
-    const list = ROCKS.filter((r) => r.shape === k);
-    const g = geo.instanced(geo.boulder(k), list.length);
-    g.fill(list, (r) => [r.x, r.y, r.z, r.r], (r) => [r.rot, r.squash, r.stretch, r.tone]);
+    const g = geo.instanced(geo.boulder(k), MAX_ROCKS);
+    boulders.push(g);
     for (const s of [below, above]) {
       put(s, g, rockMat);
       if (rockEdge) put(s, g, rockEdge);
@@ -154,7 +155,7 @@ export function createRig(renderer, look) {
 
   // ---------- visitors (rare events with a body) ----------
   const skins = {};
-  const skin = (id) => (skins[id] ??= material('creature', { uSkin: { value: V(look.skins[id]) }, uKind: { value: { shell: 1, frog: 2, turtle: 3, eye: 4 }[id] ?? 0 } }));
+  const skin = (id) => (skins[id] ??= material('creature', { uSkin: { value: V(look.skins[id]) }, uKind: { value: { shell: 1, frog: 2, turtle: 3, eye: 4, stone: -1, plank: -1, red: -1, bamboo: -1 }[id] ?? 0 } }));
   const wetShadow = shadowMaterial('creature', 1, 0);
   const dryShadow = shadowMaterial('creature', 0, 1, {}, 1); // blue: falls on lily pads too
   const creatureEdge = look.outline ? material('outline', {}, { vert: 'creature', three: { side: THREE.BackSide, defines: { OUTLINE: 1 } } }) : null;
@@ -162,11 +163,19 @@ export function createRig(renderer, look) {
     uniforms: u, vertexShader: COMMON + VERT.creature, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     fragmentShader: `${FRAG_COMMON} varying vec3 vL; void main(){ vec2 q=vec2(vL.x+vL.z,vL.x-vL.z)*6.5; vec2 g=abs(fract(q)-.5)/fwidth(q); float l=1.-smoothstep(.5,1.4,min(g.x,g.y)); gl_FragColor=vec4(${look.netColor}*(uAmbient+uLightCol*uPower*.6),mix(.10,.72,l)); }`,
   }));
+  const flatGlow = (frag) => keep(new THREE.ShaderMaterial({
+    uniforms: u, vertexShader: COMMON + VERT.halo, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    fragmentShader: `${FRAG_COMMON} varying vec3 vP, vL; void main(){ ${frag} }`,
+  }));
+  const lampGlow = flatGlow(`float d=length(vL.xz); float f=.88+.12*noise(vec2(uTime*2.3,vP.x*9.)); gl_FragColor=vec4(${look.lampLight}*f*(exp(-d*d*1.1)*.55+exp(-d*d*7.)*.75)*(1.-smoothstep(1.5,2.2,d))*(uNight+.35*uGolden),1.);`);
+  const ringGeo = keep(new THREE.RingGeometry(0.93, 1.07, 72).rotateX(-Math.PI / 2));
+  const ring = put(above, ringGeo, flatGlow(`float a=atan(vL.z,vL.x)+uTime*.25; gl_FragColor=vec4(${look.ringLight}*smoothstep(-.2,.2,sin(a*18.)),1.);`), 9);
+  ring.visible = false;
   const visitors = new Map();
   function visitor(kind) {
-    const v = creatures[kind](skin, { netting });
+    const v = creatures[kind](skin, { netting, glow: lampGlow });
     if (creatureEdge) for (const m of [...v.group.children]) {
-      if (m.userData.skin === 'eye' || !m.userData.skin) continue;
+      if (['eye', 'stream', 'flame'].includes(m.userData.skin) || !m.userData.skin) continue;
       const e = new THREE.Mesh(m.geometry, creatureEdge);
       e.frustumCulled = false;
       e.userData.edge = true;
@@ -273,6 +282,16 @@ export function createRig(renderer, look) {
       if (near > 0) disturb(pts[1].x, pts[1].z, 0.05 * near * Math.min(1, k.speed * 6) * (0.3 + koiLength(k)), 0.03 + koiLength(k) * 0.03);
     }
 
+    const held = fx.hand?.grab;
+    const up = (o) => (held && thing(state, held) === o ? 0.07 : 0); // lifted while it is dragged
+    boulders.forEach((g, k) => g.fill(state.rocks.filter((r) => r.shape === k), (r) => [r.x, r.y + up(r), r.z, r.r], (r) => [r.rot, r.squash, r.stretch, r.tone]));
+    const chosen = thing(state, fx.selected);
+    ring.visible = !!chosen;
+    if (chosen) {
+      ring.position.set(chosen.x, 0.1, chosen.z);
+      ring.scale.setScalar(reach(fx.selected.type, chosen) + 0.035);
+    }
+
     const { pads: P, weed, grass: G, reeds: R } = state.plants;
     const floating = [...P.map((p) => ({ ...padPosition(p, fx.t), r: p.r * p.grown, tone: p.tone, kind: 0 })), ...weed.map((w) => ({ ...w, r: w.r * (1 - 0.6 * season.winter), kind: 1 }))];
     pads.fill(floating, (p) => [p.x, p.kind ? 0.004 : 0.007 + p.tone * 0.006, p.z, p.r], (p) => [p.rot, p.tone, p.kind, 0]);
@@ -297,12 +316,22 @@ export function createRig(renderer, look) {
     rainMesh.visible = rain > 0.02;
 
     const here = new Set();
-    const guests = h ? [...fx.events, { kind: 'net', x: h.x, y: lift, z: h.z, size: NET_R, heading: 0.95 }] : fx.events;
+    const things = state.decor.map((d) => {
+      const bob = d.kind === 'lamp' ? 1 - fx.ice : 0;
+      return { key: d.id, kind: d.kind, size: d.size, flow: fx.ice < 0.4, y: up(d) + 0.004 * bob * Math.sin(fx.t * 1.1 + d.tone * 9), heading: d.rot + 0.12 * bob * Math.sin(fx.t * 0.23 + d.tone * 20), x: d.x + 0.012 * bob * Math.sin(fx.t * 0.31 + d.tone * 7), z: d.z + 0.012 * bob * Math.cos(fx.t * 0.27 + d.tone * 11) };
+    });
+    const guests = [...fx.events, ...things];
+    if (h) guests.push({ kind: 'net', x: h.x, y: lift, z: h.z, size: NET_R, heading: 0.95 });
     for (const ev of guests) {
       if (!creatures[ev.kind]) continue;
-      here.add(ev.kind);
-      if (!visitors.has(ev.kind)) visitors.set(ev.kind, visitor(ev.kind));
-      const v = visitors.get(ev.kind);
+      const key = ev.key ?? ev.kind;
+      here.add(key);
+      if (visitors.has(key) && visitors.get(key).kind !== ev.kind) {
+        visitors.get(key).group.removeFromParent();
+        visitors.delete(key);
+      }
+      if (!visitors.has(key)) visitors.set(key, Object.assign(visitor(ev.kind), { kind: ev.kind, once: !!ev.key }));
+      const v = visitors.get(key);
       v.pose(ev);
       v.wet = ev.y < -0.01;
       v.group.position.set(ev.x, ev.y, ev.z);
@@ -312,7 +341,10 @@ export function createRig(renderer, look) {
       if (ev.kind === 'turtle') disturb(ev.x, ev.z, 0.018 * Math.max(0, 1 + ev.y / 0.12), 0.08);
       if (ev.pose === 'swim' && ev.y > -0.15) disturb(ev.x, ev.z, 0.04 * ev.kick, 0.03);
     }
-    for (const [kind, v] of visitors) if (!here.has(kind)) v.group.removeFromParent();
+    for (const [key, v] of visitors) if (!here.has(key)) {
+      v.group.removeFromParent();
+      if (v.once) visitors.delete(key);
+    }
   }
 
   function drawShadows() {
@@ -353,6 +385,7 @@ export function createRig(renderer, look) {
     // Things that touched the water, straight from the pond's events.
     onEvent(e) {
       if (e.type === 'splash') disturb(e.x, e.z, 0.9 * e.power, 0.05);
+      if (e.type === 'placed' && e.power) disturb(e.x, e.z, e.power, 0.07);
       if (e.type === 'poke') disturb(e.x, e.z, e.power, 0.035);
       if (e.type === 'touch') disturb(e.x, e.z, e.power, 0.022);
       if (e.type === 'kiss') disturb(e.x, e.z, 0.7 * e.power, 0.028);

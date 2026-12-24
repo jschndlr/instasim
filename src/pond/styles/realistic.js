@@ -16,7 +16,9 @@ export default {
   shadowBlur: 1.5,
   koi: { white: [0.86, 0.82, 0.76], red: [0.78, 0.1, 0.022], black: [0.018, 0.018, 0.024], gold: [0.9, 0.52, 0.09], amber: [0.85, 0.33, 0.03], baby: [0.5, 0.33, 0.17] },
   netColor: 'vec3(.55,.55,.48)',
-  skins: { wood: [0.3, 0.17, 0.07], frog: [0.36, 0.25, 0.085], frogLeg: [0.3, 0.2, 0.07], turtle: [0.1, 0.12, 0.05], shell: [0.12, 0.085, 0.035], eye: [0.012, 0.01, 0.008] },
+  lampLight: 'vec3(1.,.42,.10)*.085',
+  ringLight: 'vec3(1.,.95,.8)*.35',
+  skins: { stone: [0.27, 0.26, 0.24], plank: [0.23, 0.13, 0.065], red: [0.36, 0.045, 0.025], bamboo: [0.27, 0.27, 0.075], paper: [0.62, 0.52, 0.36], flame: [1.4, 0.7, 0.2], stream: [0.5, 0.58, 0.6], wood: [0.3, 0.17, 0.07], frog: [0.36, 0.25, 0.085], frogLeg: [0.3, 0.2, 0.07], turtle: [0.1, 0.12, 0.05], shell: [0.12, 0.085, 0.035], eye: [0.012, 0.01, 0.008] },
   palette: (light, season, rain) => blend(keys, light, season, rain),
 
   lib: /* glsl */ `
@@ -106,6 +108,7 @@ export default {
       if(uKind>.5&&uKind<1.5){ vec4 e=voronoi(vL.xz*vec2(2.6,2.3)+.5,-1.); float r=smoothstep(.02,.16,e.y); c=mix(vec3(.03,.022,.012),mix(uSkin,vec3(.24,.15,.05),f*smoothstep(.1,.5,e.y)),r); c*=.75+.5*g; h=r*.006+g*.001; c=mix(c,vec3(.26,.19,.07),.5*smoothstep(.86,.93,length(vL.xz))); }
       else if(uKind<2.5) { c=mix(c,uSkin*.35,smoothstep(.60,.68,f)*step(1.5,uKind)); c=mix(c,uSkin*.45,smoothstep(.62,.7,f)*step(uKind,.5)); if(uKind>1.5) c=mix(c,vec3(.50,.44,.20),.7*(1.-smoothstep(.03,.10,abs(vL.z)))); c*=.75+.5*g; }
       else if(uKind<3.5) c=mix(c,vec3(.42,.34,.09),smoothstep(.58,.66,noise(vL.xz*vec2(2.,8.)+3.))*.8);
+      if(uKind<-.5) c=mix(c,vec3(.42,.46,.52),smoothstep(.0,.16,n0.y+.5*(fbm(vP.xz*11.)-.5)+uSnow*.6-1.22)*step(.02,uSnow));
       vec3 n=bump(vP,n0,h,1.); bool w=vP.y<-.005; float on=w?sunlight(vP,0.)*(.65+1.1*caustics(vP)):1.; vec3 o=lit(c,n,on)*mix(.45,1.,smoothstep(-.1,.6,n0.y)); o+=uLightCol*uPower*shine(n,uKind>3.5?200.:46.)*(uKind>3.5?1.2:.12)+uSky*.02; gl_FragColor=vec4(w?wet(o,vP.y*.8):o,1.); }`,
 
     floater: /* glsl */ `${V} varying vec2 vQ; varying vec4 vFl; void main(){ float k=vFl.z,d=floaterShape(vQ,k); if(d<0.) discard; vec3 c=k<.5?mix(vec3(.82,.46,.54),vec3(.88,.74,.76),vFl.y*.6+.4*smoothstep(-1.,1.,vQ.y)):k<1.5?mix(vec3(.42,.05,.015),vec3(.62,.27,.03),vFl.y)*(.7+.6*noise(vQ*6.)):k<2.5?vec3(.85):vec3(.30,.13,.04);

@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Koi pond look test</title>
-    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, jump to a season with falling leaves or ice and snow, touch the water, feed the koi by hand, clean the pond with a net, call up a frog, a turtle or rain, and adjust movement, births and weather with sliders. A calm fish pond simulation." />
+    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, jump to a season with falling leaves or ice and snow, touch the water, feed the koi by hand, clean the pond with a net, drag stones and lily pads around and add lanterns, bridges and other decorations, call up a frog, a turtle or rain, and adjust movement, births and weather with sliders. A calm fish pond simulation." />
     <link rel="stylesheet" href="/src/pond/pond.css" />
   </head>
   <body>
     <main id="stage">
       <canvas id="view" aria-label="A koi pond seen from above"></canvas>
+      <div id="decor" role="group" aria-label="Decorate" hidden></div>
       <div id="tools" role="group" aria-label="Your hand in the pond"></div>
       <div id="when" aria-live="off"></div>
       <div id="note" role="status"></div>
@@ -37,7 +38,7 @@
         <div class="row"><button id="feed">Feed the koi</button></div>
       </section>
       <section id="sliders"></section>
-      <div class="row"><button id="hide">Hide controls</button><button id="reset">Reset sliders</button><button id="restart">Start over</button></div>
+      <div class="row"><button id="hide">Hide controls</button><button id="reset">Reset sliders</button><button id="relayout">Reset layout</button><button id="restart">Start over</button></div>
     </aside>
     <script type="module" src="/src/pond/main.js"></script>
   </body>

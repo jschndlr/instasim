@@ -30,7 +30,8 @@ export function shorePoint(a, f = 1) {
   return { x: dx * k, z: dz * k };
 }
 
-function makeRocks() {
+// The stones the pond starts with. After that they live in state.rocks, where they can be moved.
+export function makeRocks() {
   const rng = createRng('pond-stones');
   const rocks = [];
   let a = 0;
@@ -49,4 +50,3 @@ function makeRocks() {
   }
   return rocks;
 }
-export const ROCKS = makeRocks();

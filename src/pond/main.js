@@ -152,7 +152,7 @@ function frame(now) {
   style.render(state, dt);
   // Drop the resolution a step on devices that can't keep up.
   if (!document.hidden && ++frames > 30 && real < 0.5) slow = slow * 0.97 + real * 0.03;
-  if (frames > 150 && slow > 0.028 && quality > 0.5) {
+  if (frames > 150 && slow > 0.04 && quality > 0.5) {
     quality = quality > 0.7 ? 0.7 : 0.5;
     frames = 0;
     slow = 0;

@@ -46,6 +46,7 @@ export class Episode {
     this.settings = series.settings;
     this.plan = plan;
     this.state = clone(series.state);
+    scene.upgrade?.(this.state); // worlds saved by an older version gain whatever is new
     this.rng = createRng(`${series.seed}|${this.state.hours.toFixed(4)}|${plan.simDays}|${plan.take}`);
     this.startHours = this.state.hours;
     this.endHours = this.startHours + plan.simDays * 24;
@@ -103,14 +104,14 @@ export class Episode {
       if (liveF === 0) {
         this.dayShown = this.plan.day;
         if (this.lapseFrames > 0) notes.push({ type: 'boom', freq: 110, gain: 0.6 });
-        scene.startLive?.(state, rng, emit, settings, this.plan.options);
+        scene.startLive?.(state, rng, emit, settings, this.plan.options, this.plan);
       }
       scene.tick(state, dt / 3600, rng, emit, settings);
       scene.animate(state, dt, rng, emit, settings, { lapse: false, hoursPerSecond: 1 / 3600, t: liveF / FPS });
     }
 
     for (const e of events) {
-      const d = scene.describe?.(e, state, { lapse: f < this.lapseFrames });
+      const d = scene.describe?.(e, state, { lapse: f < this.lapseFrames }, settings);
       if (!d) continue;
       if (d.sound) notes.push(d.sound);
       if (d.text) this.addToast(d);
@@ -140,8 +141,8 @@ export class Episode {
   finalState() {
     const s = clone(this.state);
     s.hours = this.endHours; // the live part's few seconds don't shift the time of day over months
+    this.scene.cleanup?.(s, this.settings);
     delete s.fx; // cosmetic only: particles, bubbles, swimming paths are rebuilt next time
-    this.scene.cleanup?.(s);
     return s;
   }
 

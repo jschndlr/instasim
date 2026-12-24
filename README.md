@@ -148,6 +148,11 @@ A second tool for long-running daily series: open `http://localhost:5173/days.ht
   mix their parents' looks with rare mutations, get old and die; plants grow and spread).
 - **Every clip** = a time-lapse of the simulated days since the last clip (day counter ticking up),
   then a live part with the big "DAY N" title, a "since last time" line, your caption and stats.
+- **Miner events**: a few seconds into the live part something happens: a landslide that really moves the
+  rock, a goat that moves in, bronze parts, and a big CLANG when he reaches what's buried in there. Small
+  moments (a bird, lunch) fill the days between. Pick one under **Today's event** or leave it on
+  *Surprise me*. The changes last: the goat stays, the camp sign counts days since the last landslide, and
+  the robot comes out as the rock goes. Name the goat in **Series settings**.
 - **Days since last clip** defaults to the calendar days since your last lock-in. **Time speed**
   (series settings) makes each real day simulate more, e.g. 7 = a week per clip.
 - **Export MP4**, and when you're happy, **Lock in**: the clip's ending becomes the world's new state,

@@ -6,29 +6,13 @@
 // from the left like a real pile.
 
 import { drawPixelText } from '../pixelFont.js';
+import { px, line, disc, makeCanvas } from './pixelDraw.js';
+import { LW, LH, S, GROUND, ROCK_X0, COLS, BLOCKS } from './minerWorld.js';
+import { drawGoat, drawBubble, drawSignPost, drawSignText, drawRobot, drawFingertip, drawItem, GOAT_W } from './minerArt.js';
+import { minerEvents, eventChoices, surprise } from './minerEvents/index.js';
 
-const LW = 135;
-const LH = 240;
-const S = 8;
-const GROUND = 186; // y of the ground line (low-res)
-const ROCK_X0 = 50;
-const COLS = LW - ROCK_X0;
 const MAX_SLOPE = 2;
 const STRIKE_ROW = 4;
-
-// Block types. Stone shades: a b c, moss on top: m. Ores have a name and take longer to break.
-const BLOCKS = {
-  a: { color: '#7d7f86', hp: 1 },
-  b: { color: '#6c6e76', hp: 1 },
-  c: { color: '#8b8a8f', hp: 1 },
-  m: { color: '#5f8a3a', hp: 1 },
-  k: { color: '#2a2a2e', hp: 1.5, ore: 'COAL' },
-  i: { color: '#d9a47a', hp: 2, ore: 'IRON' },
-  g: { color: '#ffd23f', hp: 2.5, ore: 'GOLD' },
-  e: { color: '#36e07c', hp: 3, ore: 'EMERALD' },
-  r: { color: '#ff3b5c', hp: 3, ore: 'RUBY' },
-  d: { color: '#8ff7ff', hp: 4, ore: 'DIAMOND' },
-};
 const ORE_ORDER = ['k', 'i', 'g', 'e', 'r', 'd'];
 const RARE = new Set(['e', 'r', 'd']);
 
@@ -259,41 +243,6 @@ function slowdown() {
 
 // ---------- drawing helpers (low-res canvas) ----------
 
-function px(ctx, x, y, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-}
-
-function line(ctx, x0, y0, x1, y1, color) {
-  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  ctx.fillStyle = color;
-  for (let n = 0; n < 200; n++) {
-    ctx.fillRect(x0, y0, 1, 1);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) { err += dy; x0 += sx; }
-    if (e2 <= dx) { err += dx; y0 += sy; }
-  }
-}
-
-function disc(ctx, cx, cy, r, color) {
-  ctx.fillStyle = color;
-  for (let y = -r; y <= r; y++) {
-    const w = Math.round(Math.sqrt(r * r - y * y));
-    ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1);
-  }
-}
-
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
 function staticLayers(cache, seed) {
   if (cache.minerStatic?.seed === seed) return cache.minerStatic;
   // Far hills (drawn per frame with sky-tinted color) and the ground.
@@ -323,36 +272,58 @@ function staticLayers(cache, seed) {
   return cache.minerStatic;
 }
 
+const SIT_LEGS = ['..PPPPPPKK', '..PPPPPPKK'];
+
 function drawMiner(ctx, state, x, settings, view) {
   const fx = state.fx;
-  const top = GROUND - MINER.length;
-  const walking = fx.walking;
-  const legFrame = Math.floor(view.t * 8) % 2;
-  MINER.forEach((row, y) => {
+  const act = fx.act;
+  const pose = fx.walking && act?.pose !== 'panic' ? 'walk' : (act?.pose ?? 'work');
+  const sitting = pose === 'sit';
+  const flip = fx.dir < 0;
+  const at = (v) => (flip ? x + 9 - (v - x) : v); // mirror when he faces left
+  const top = GROUND - MINER.length + (sitting ? 3 : 0);
+  const legFrame = Math.floor(view.t * (pose === 'panic' ? 14 : 8)) % 2;
+  const body = sitting ? [...MINER.slice(0, 11), ...SIT_LEGS] : MINER;
+  body.forEach((row, y) => {
     let r = row;
-    if (walking && y >= 12 && legFrame) r = WALK_LEGS[y - 12];
+    if (fx.walking && !sitting && y >= 12 && legFrame) r = WALK_LEGS[y - 12];
     [...r].forEach((c, i) => {
-      if (c !== '.') px(ctx, x + i, top + y, MINER_COLORS[c]);
+      if (c !== '.') px(ctx, at(x + i), top + y, MINER_COLORS[c]);
     });
   });
-  // Arms and pickaxe.
-  const tier = TIERS[state.tier];
-  const s = fx.swing % 1;
-  const raised = -2.1, strike = 0.5;
-  let a;
-  if (walking || !isWorking(state, settings)) a = -1.2;
-  else if (s < 0.7) a = strike + (raised - strike) * (1 - (1 - s / 0.7) ** 2);
-  else a = raised + (strike - raised) * ((s - 0.7) / 0.3) ** 2;
   const pivX = x + 6, pivY = top + 7;
-  const hx = pivX + Math.cos(a) * 4, hy = pivY + Math.sin(a) * 4;
-  line(ctx, pivX - 1, pivY, hx, hy, MINER_COLORS.R);
-  const ex = pivX + Math.cos(a) * 10, ey = pivY + Math.sin(a) * 10;
-  line(ctx, pivX + Math.cos(a) * 2, pivY + Math.sin(a) * 2, ex, ey, '#7a4b25');
-  px(ctx, hx, hy, MINER_COLORS.S);
-  const pxX = -Math.sin(a), pxY = Math.cos(a);
-  line(ctx, ex - pxX * 4, ey - pxY * 4, ex + pxX * 4, ey + pxY * 4, tier.head);
-  px(ctx, ex + pxX * 4, ey + pxY * 4, tier.tip);
-  px(ctx, ex - pxX * 4, ey - pxY * 4, tier.tip);
+  if (sitting) {
+    line(ctx, at(pivX - 1), pivY, at(pivX + 3), pivY + 1, MINER_COLORS.R);
+    px(ctx, at(pivX + 3), pivY + 1, MINER_COLORS.S);
+    return;
+  }
+  if (pose === 'panic' || pose === 'hold') {
+    // Both arms up: waving in a panic, or holding something over his head.
+    const wave = pose === 'panic' ? legFrame : 0;
+    for (const [from, to] of [[1, 0], [8, 9]]) {
+      line(ctx, at(x + from), pivY, at(x + to), pivY - 7 - wave, MINER_COLORS.R);
+      px(ctx, at(x + to), pivY - 8 - wave, MINER_COLORS.S);
+    }
+    return;
+  }
+  // Arm and pickaxe.
+  const tier = TIERS[state.tier];
+  const raised = -2.1, strike = 0.5;
+  let a = -1.2;
+  if (pose === 'swing' || (pose === 'work' && isWorking(state, settings))) {
+    const s = pose === 'swing' ? act.swing : fx.swing % 1;
+    if (s < 0.7) a = strike + (raised - strike) * (1 - (1 - s / 0.7) ** 2);
+    else a = raised + (strike - raised) * ((s - 0.7) / 0.3) ** 2;
+  }
+  const cos = Math.cos(a), sin = Math.sin(a);
+  const hx = pivX + cos * 4, hy = pivY + sin * 4;
+  line(ctx, at(pivX - 1), pivY, at(hx), hy, MINER_COLORS.R);
+  const ex = pivX + cos * 10, ey = pivY + sin * 10;
+  line(ctx, at(pivX + cos * 2), pivY + sin * 2, at(ex), ey, '#7a4b25');
+  px(ctx, at(hx), hy, MINER_COLORS.S);
+  line(ctx, at(ex + sin * 4), ey - cos * 4, at(ex - sin * 4), ey + cos * 4, tier.head);
+  px(ctx, at(ex - sin * 4), ey + cos * 4, tier.tip);
+  px(ctx, at(ex + sin * 4), ey - cos * 4, tier.tip);
 }
 
 function drawTent(ctx, hod, view) {
@@ -430,6 +401,120 @@ function rockCanvas(cache, state) {
   return c;
 }
 
+// ---------- story and events ----------
+
+// The parts of the world that events change. Worlds saved before events existed get them here, so
+// they carry on from where they were.
+function upgrade(state) {
+  state.story ??= {
+    clips: 0, // live parts so far
+    sinceStory: 0, // clips since the last step of the robot story
+    sinceSlide: 0,
+    slides: 0,
+    slideAt: null, // world hour of the last landslide
+    goat: null, // { since } once it has moved in
+    gears: 0, // bronze parts found
+    robot: null,
+  };
+  // The robot sits inside the rock with its fingertip just behind the face he is working on.
+  state.story.robot ??= { tip: ROCK_X0 + Math.min(leftCol(state) + 1, COLS - 45), found: false, reveal: 0 };
+}
+
+const colX = (col) => ROCK_X0 + col;
+// Ground or rock height (as a y) at a screen x.
+const surfaceY = (state, x) => GROUND - (state.cols[Math.round(x) - ROCK_X0]?.length ?? 0);
+
+function eventWorld(state, dt, rng, emit, settings) {
+  const fx = state.fx;
+  const part = (p) => { if (fx.parts.length < 220) fx.parts.push({ size: 1, ...p }); };
+  const times = (n, fn) => { for (let i = 0; i < n; i++) fn(); };
+  return {
+    state, fx, rng, emit, settings, dt, colX,
+    ground: GROUND,
+    face: colX(leftCol(state)),
+    surfaceY: (x) => surfaceY(state, x),
+    sound: (type, freq, gain) => emit({ type: 'sound', sound: { type, freq, gain } }),
+    sparks: (x, y, n) => times(n, () => part({ x, y, vx: -rng.range(10, 80), vy: -rng.range(5, 75), life: rng.range(0.2, 0.7), color: rng.pick(['#fff3b0', '#ffcf3f', '#ff9a3a']) })),
+    dust: (x, n) => times(n, () => part({ x: x + rng.range(-4, 4), y: surfaceY(state, x) - 1, vx: rng.range(-12, 6), vy: -rng.range(6, 18), life: rng.range(0.5, 1.2), size: rng.int(2, 4), color: rng.pick(['#a9a59c', '#c2beb4', '#8f8b83']), float: true })),
+    steam: (x, y) => times(16, () => part({ x: x + rng.range(0, 6), y, vx: rng.range(-8, 4), vy: -rng.range(10, 26), life: rng.range(0.5, 1.3), size: rng.int(1, 3), color: '#eef3f5', float: true })),
+  };
+}
+
+const withCue = (ev) => Object.assign(ev, { cue: (t) => ev.prev < t && ev.t >= t });
+
+function startEvent(state, rng, settings, options, plan) {
+  const s = state.story;
+  s.clips++;
+  s.sinceStory++;
+  s.sinceSlide++;
+  const choice = options.event ?? 'surprise';
+  if (choice === 'none' || !isWorking(state, settings)) return;
+  let id = choice;
+  // A pick that can't happen right now (no hand to move yet, say) becomes a surprise.
+  if (!minerEvents[id] || minerEvents[id].can?.(state) === false) id = surprise(state, rng);
+  const at = Math.max(0.5, Math.min(4, plan.liveSeconds - minerEvents[id].seconds - 1));
+  state.fx.event = { id, at, t: 0, prev: -1, data: null };
+}
+
+function runEvent(state, dt, rng, emit, settings, liveT) {
+  const fx = state.fx;
+  const ev = fx.event;
+  if (!ev || liveT < ev.at) return;
+  const mod = minerEvents[ev.id];
+  const w = eventWorld(state, dt, rng, emit, settings);
+  if (!ev.data) {
+    // Wait for the pickaxe to land, so the event starts on a hit.
+    if (fx.walking || fx.swing % 1 > 0.08) return;
+    ev.data = mod.start?.(w) ?? {};
+    withCue(ev);
+  } else {
+    ev.prev = ev.t;
+    ev.t += dt;
+  }
+  mod.step(ev, w);
+  if (ev.t >= mod.seconds) {
+    mod.finish?.(ev, w);
+    endEvent(fx);
+  }
+}
+
+function endEvent(fx) {
+  fx.event = null;
+  fx.act = null;
+  fx.goatAct = null;
+  fx.shake = 0;
+}
+
+// ---------- goat ----------
+
+function animateGoat(state, dt, rng, settings, mode) {
+  const fx = state.fx;
+  if (!fx.goat && state.story.goat) fx.goat = { x: 2, dir: 1, wait: 1, goal: 2 };
+  const goat = fx.goat;
+  if (!goat) return;
+  const act = fx.goatAct;
+  goat.asleep = !act && !isWorking(state, settings);
+  if (goat.asleep) {
+    goat.x = 1;
+    goat.dir = 1;
+    return;
+  }
+  if (!act && !mode.lapse) {
+    goat.wait -= dt;
+    if (goat.wait <= 0) {
+      goat.goal = rng.range(0, Math.max(6, fx.minerX - GOAT_W - 4));
+      goat.wait = rng.range(2.5, 6);
+    }
+  }
+  const goal = act?.goal ?? goat.goal;
+  const d = goal - goat.x;
+  goat.walking = Math.abs(d) > 0.5;
+  goat.stomp = !!act?.stomp;
+  if (goat.walking) goat.dir = Math.sign(d);
+  else if (act?.dir) goat.dir = act.dir;
+  goat.x += Math.sign(d) * Math.min(Math.abs(d), (act?.speed ?? 9) * dt);
+}
+
 // ---------- scene ----------
 
 export default {
@@ -443,15 +528,18 @@ export default {
     { key: 'workStart', label: 'Starts work at (hour)', type: 'number', min: 0, max: 23, step: 0.5, default: 7 },
     { key: 'workEnd', label: 'Stops work at (hour)', type: 'number', min: 1, max: 24, step: 0.5, default: 19 },
     { key: 'liveStrike', label: 'Damage per swing in live part (blocks)', type: 'number', min: 0, max: 2, step: 0.05, default: 0.2 },
+    { key: 'goatName', label: "Goat's name", type: 'text', default: '', placeholder: 'THE GOAT' },
     { key: 'cartSize', label: 'Blocks per cart load', type: 'number', min: 5, max: 200, step: 1, default: 40 },
   ],
-  options: [],
+  options: [
+    { key: 'event', label: "Today's event", type: 'select', choices: eventChoices, default: 'surprise', hint: 'Happens a few seconds into the live part, in daylight. “New take” rolls the surprise again. Something that can’t happen yet becomes a surprise.' },
+  ],
 
   create(settings, rng) {
     const cols = generateRock(rng);
     let total = 0, totalHp = 0;
     for (const col of cols) for (const ch of col) { total++; totalHp += BLOCKS[ch].hp; }
-    return {
+    const state = {
       hours: 10,
       cols,
       left: 0,
@@ -466,12 +554,26 @@ export default {
       trips: 0,
       cleared: false,
     };
+    upgrade(state);
+    return state;
   },
+
+  upgrade,
 
   prepare(state, settings) {
     const target = targetCell(state);
     const face = target ? ROCK_X0 + target.col : LW;
-    state.fx = { parts: [], swing: 0, minerX: isWorking(state, settings) ? face - 16 : 12, walking: false, cartX: face - 31 };
+    state.fx = { parts: [], swing: 0, minerX: isWorking(state, settings) ? face - 16 : 12, walking: false, dir: 1, cartX: face - 31 };
+  },
+
+  startLive(state, rng, emit, settings, options, plan) {
+    startEvent(state, rng, settings, options, plan);
+  },
+
+  // A clip can end in the middle of an event; settle what it was going to change.
+  cleanup(state, settings) {
+    const ev = state.fx?.event;
+    if (ev?.data) minerEvents[ev.id].finish?.(withCue(ev), eventWorld(state, 0, null, () => {}, settings));
   },
 
   // Advance world time by `hours`. Work only happens during working hours.
@@ -481,6 +583,12 @@ export default {
     while (left > 1e-9) {
       const step = Math.min(left, 0.25);
       if (isWorking(state, settings)) applyDamage(state, perHour * TIERS[state.tier].speed * step, rng, emit, settings);
+      // Long skips turn up a few bronze parts too, once he has found the first.
+      const { gears, robot } = state.story;
+      if (hours > 1e-3 && gears > 0 && gears < 3 && !robot.found && rng.next() < step / (24 * 12)) {
+        state.story.gears++;
+        emit({ type: 'part', kind: 'gear' });
+      }
       state.hours += step;
       left -= step;
     }
@@ -488,17 +596,24 @@ export default {
 
   animate(state, dt, rng, emit, settings, mode) {
     const fx = state.fx;
+    if (!mode.lapse) runEvent(state, dt, rng, emit, settings, mode.t);
+    const act = fx.act;
     const target = targetCell(state);
     const face = target ? ROCK_X0 + target.col : LW;
     const working = isWorking(state, settings);
-    const goal = working ? face - 16 : 12;
-    const walkSpeed = mode.lapse ? 160 : 14;
+    const goal = act?.goal ?? (working ? face - 16 : 12);
+    const walkSpeed = mode.lapse ? 160 : (act?.speed ?? 14);
     const d = goal - fx.minerX;
     fx.walking = Math.abs(d) > 0.5;
     fx.minerX += Math.sign(d) * Math.min(Math.abs(d), walkSpeed * dt);
-    if (working) fx.cartX = fx.minerX - 15;
+    fx.dir = fx.walking ? Math.sign(d) : (act?.dir ?? 1);
+    if (working && !act) {
+      const dc = face - 31 - fx.cartX;
+      fx.cartX += Math.sign(dc) * Math.min(Math.abs(dc), (mode.lapse ? 160 : 12) * dt);
+    }
+    animateGoat(state, dt, rng, settings, mode);
 
-    if (working && !fx.walking) {
+    if (working && !fx.walking && !act) {
       const rate = mode.lapse ? Math.min(7, 1.3 + mode.hoursPerSecond * 0.6) : 1.3;
       const before = fx.swing;
       fx.swing += dt * rate;
@@ -514,7 +629,7 @@ export default {
       }
     }
     for (const p of fx.parts) {
-      p.vy += 140 * dt;
+      p.vy += (p.float ? 8 : 140) * dt;
       p.x += p.vx * dt;
       p.y = Math.min(GROUND - 1, p.y + p.vy * dt);
       p.life -= dt;
@@ -522,8 +637,25 @@ export default {
     fx.parts = fx.parts.filter((p) => p.life > 0);
   },
 
-  describe(e, state, mode) {
+  describe(e, state, mode, settings) {
+    const goat = settings.goatName || 'THE GOAT';
     switch (e.type) {
+      case 'sound':
+        return { sound: e.sound };
+      case 'landslide':
+        return { text: 'LANDSLIDE!', color: '#ff8a5c', important: true };
+      case 'slideOver':
+        return { text: `${e.blocks} BLOCKS CAME DOWN`, color: '#ffd9a0', important: true };
+      case 'bleat':
+        return { text: `${goat}: BAAAA`, color: '#ffffff', sound: { type: 'bleat', freq: 430, gain: 0.9 } };
+      case 'goatStays':
+        return { text: `${goat} MOVED IN`, color: '#ffb3c1', important: true, sound: { type: 'chime', freq: 659, gain: 0.8 } };
+      case 'part':
+        return { text: `+1 BRONZE ${e.kind.toUpperCase()}?`, color: '#f0b765', important: true, sound: { type: 'bell', freq: 587, gain: 0.7 } };
+      case 'clang':
+        return { text: 'CLANG!', color: '#fff3b0', important: true };
+      case 'fingertip':
+        return { text: "THAT'S NOT ROCK", color: '#f0b765', important: true };
       case 'strike':
         return { sound: { type: 'beep', freq: 1600 + ((state.mined * 37) % 400), gain: 0.18 } };
       case 'block':
@@ -597,7 +729,10 @@ export default {
       for (let x = 0; x < LW; x++) g.fillRect(x, hl[x], 1, GROUND - hl[x]);
     });
 
+    const { robot, slideAt } = state.story;
+    if (robot.found) drawRobot(g, cache, robot, GROUND, LW, state.fx.finger);
     g.drawImage(rockCanvas(cache, state), 0, 0);
+    if (robot.found) drawFingertip(g, cache, robot, GROUND, LW, colX(leftCol(state)), state.fx.finger);
     // Cracks on the block being mined.
     const target = targetCell(state);
     if (target && state.dmg > 0) {
@@ -608,11 +743,24 @@ export default {
     }
 
     g.drawImage(st.ground, 0, GROUND);
+    if (slideAt != null) drawSignPost(g, GROUND);
     drawTent(g, hod, view);
     const fx = state.fx;
     drawCart(g, Math.round(fx.cartX), state.cart / settings.cartSize);
     if (isWorking(state, settings) || fx.walking) drawMiner(g, state, Math.round(fx.minerX), settings, view);
-    for (const p of fx.parts) px(g, p.x, p.y, p.color);
+    if (fx.goat) {
+      const gx = fx.goat.x;
+      drawGoat(g, gx, surfaceY(state, gx + GOAT_W / 2), { ...fx.goat, walking: fx.goat.walking || fx.goat.stomp, t: view.t });
+    }
+    const ev = fx.event;
+    if (ev?.data) minerEvents[ev.id].draw?.(ev, g, eventWorld(state, 0, null, () => {}, settings));
+    for (const p of fx.parts) {
+      g.globalAlpha = p.float ? Math.min(0.7, p.life) : 1;
+      g.fillStyle = p.color;
+      g.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+    g.globalAlpha = 1;
+    if (fx.act?.bubble) drawBubble(g, fx.act.bubble, Math.round(fx.minerX) + 5, GROUND - (fx.act.pose === 'sit' ? 14 : 17) - (fx.act.bubbleLift ?? 0));
 
     if (dark > 0.02) {
       g.fillStyle = `rgba(6,8,30,${dark * 0.55})`;
@@ -630,6 +778,11 @@ export default {
 
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cache.low, 0, 0, LW * S, LH * S);
+    if (fx.shake > 0.1) {
+      const sway = (f) => Math.round(Math.sin(view.t * f) * fx.shake) * S;
+      ctx.drawImage(cache.low, sway(71), sway(53), LW * S, LH * S);
+    }
+    if (slideAt != null) drawSignText(ctx, Math.floor((state.hours - slideAt) / 24 + 0.01), GROUND, S);
   },
 
   drawHud(ctx, state) {
@@ -646,12 +799,22 @@ export default {
     ctx.fillRect(bx, by, Math.round((bw * pct) / 100 / 8) * 8, bh);
     drawPixelText(ctx, `PICKAXE: ${TIERS[state.tier].name}`, 540, by + 66, 5, TIERS[state.tier].tip, { align: 'center' });
     // Ore counts with a colored block icon each.
-    const shown = ORE_ORDER;
-    const slot = 160;
+    const { gears } = state.story;
+    const shown = gears ? [...ORE_ORDER, 'bronze'] : ORE_ORDER;
+    const slot = gears ? 142 : 160;
     const sx = 540 - (shown.length * slot) / 2;
     shown.forEach((k, i) => {
       const x = sx + i * slot + 20;
       const y = by + 150;
+      if (k === 'bronze') {
+        ctx.save();
+        ctx.translate(x - 4, y - 4);
+        ctx.scale(9, 9);
+        drawItem(ctx, 'gear', 0, 0);
+        ctx.restore();
+        drawPixelText(ctx, String(gears), x + 54, y + 4, 4, '#f0b765');
+        return;
+      }
       ctx.fillStyle = '#000';
       ctx.fillRect(x - 6, y - 6, 48, 48);
       ctx.fillStyle = BLOCKS[k].color;

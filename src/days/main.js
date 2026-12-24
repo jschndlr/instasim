@@ -134,7 +134,7 @@ function twoClick(btn, label, fn) {
 
 function row(label, input, hint) {
   const r = document.createElement('div');
-  r.className = input.tagName === 'TEXTAREA' || input.type === 'text' ? 'drow wide' : 'drow';
+  r.className = input.tagName === 'TEXTAREA' || input.type === 'text' || input.tagName === 'SELECT' ? 'drow wide' : 'drow';
   const l = document.createElement('label');
   l.textContent = label;
   r.append(l, input);
@@ -177,8 +177,18 @@ function checkbox(value, onChange) {
   return i;
 }
 
+function selectInput(value, choices, onChange) {
+  const i = document.createElement('select');
+  for (const [v, label] of choices) i.add(new Option(label, v));
+  i.value = value;
+  i.addEventListener('change', () => onChange(i.value));
+  return i;
+}
+
 function paramInput(p, value, onChange) {
   if (p.type === 'checkbox') return checkbox(value, onChange);
+  if (p.type === 'text') return textInput(value, onChange, { placeholder: p.placeholder });
+  if (p.type === 'select') return selectInput(value, p.choices, onChange);
   return numberInput(value, p, (v) => onChange(v ?? p.default));
 }
 
@@ -218,7 +228,7 @@ function renderPanel() {
     el.append(row('Live part length (s)', numberInput(d.liveSeconds, { min: 3, max: 60, step: 1 }, (v) => { d.liveSeconds = v ?? 25; changed(); }), 'Clips are best at 20–40 s in total.'));
     el.append(row('Caption', textInput(d.caption, (v) => { d.caption = v; changed(); }, { area: true, placeholder: 'Shown under the title after the time-lapse' })));
     el.append(row('Day label override', numberInput(d.dayLabel || null, { min: 0, step: 1, placeholder: 'auto' }, (v) => { d.dayLabel = v ?? ''; changed(); })));
-    for (const p of scene.options ?? []) el.append(row(p.label, paramInput(p, d.options[p.key], (v) => { d.options[p.key] = v; changed(); })));
+    for (const p of scene.options ?? []) el.append(row(p.label, paramInput(p, d.options[p.key], (v) => { d.options[p.key] = v; changed(); }), p.hint));
     el.append(row('Show title', checkbox(d.overlay.title, (v) => { d.overlay.title = v; changed(); })));
     el.append(row('Show stats', checkbox(d.overlay.stats, (v) => { d.overlay.stats = v; changed(); })));
     el.append(row('Show event pop-ups', checkbox(d.overlay.toasts, (v) => { d.overlay.toasts = v; changed(); })));

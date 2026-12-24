@@ -173,6 +173,47 @@ export function playNote(ac, dest, time, note, volume) {
       src.start(time);
       break;
     }
+    case 'clang': {
+      // Struck metal: partials that don't line up, ringing out at different speeds.
+      [[1, 1, 1.6], [1.48, 0.7, 1.1], [2.09, 0.6, 0.8], [2.76, 0.5, 0.5], [4.07, 0.4, 0.25]].forEach(([m, a, len]) => {
+        const o = osc('triangle', note.freq * m);
+        const gi = ac.createGain(); gi.connect(g);
+        gi.gain.setValueAtTime(v * a, time);
+        gi.gain.exponentialRampToValueAtTime(0.0001, time + len);
+        o.connect(gi); o.start(time); o.stop(time + len + 0.05);
+      });
+      g.gain.value = 1;
+      break;
+    }
+    case 'bleat': {
+      const o = osc('sawtooth', note.freq);
+      const wobble = osc('sine', 13);
+      const depth = ac.createGain(); depth.gain.value = note.freq * 0.09;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.8;
+      wobble.connect(depth); depth.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(v, time + 0.05);
+      g.gain.setValueAtTime(v, time + 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + 0.8);
+      o.connect(bp); bp.connect(g);
+      for (const n of [o, wobble]) { n.start(time); n.stop(time + 0.85); }
+      break;
+    }
+    case 'steam': {
+      const len = Math.floor(ac.sampleRate * 0.7);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      let seed = 54321;
+      for (let i = 0; i < len; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        data[i] = ((seed / 0x7fffffff) * 2 - 1) * Math.pow(1 - i / len, 2);
+      }
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = note.freq;
+      g.gain.value = v;
+      src.connect(hp); hp.connect(g); src.start(time);
+      break;
+    }
     case 'pop': {
       const o = osc('sine', note.freq);
       o.frequency.exponentialRampToValueAtTime(note.freq / 4, time + 0.12);

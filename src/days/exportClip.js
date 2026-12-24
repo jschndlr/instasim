@@ -7,20 +7,25 @@ import { FPS, W, H } from './episode.js';
 
 const SAMPLE_RATE = 48000;
 
-export async function exportEpisode(makeEpisode, { volume = 0.8, onProgress, shouldContinue } = {}) {
+// Plays each note as it comes. A scene with its own sounds passes another one of these.
+const plainSound = (ac, master, volume) => ({ play: (time, notes) => notes.forEach((n) => playNote(ac, master, time, n, volume)) });
+
+// makeEpisode is called with 'sound' for the first run and 'video' for the second.
+export async function exportEpisode(makeEpisode, { volume = 0.8, onProgress, shouldContinue, makeSound = plainSound } = {}) {
   if (!(await canEncodeVideo('avc', { width: W, height: H }))) {
     throw new Error('This browser cannot encode H.264 video. Use a recent Chrome, Edge or Safari.');
   }
   if (!(await canEncodeAudio('aac'))) registerAacEncoder();
 
   onProgress?.(0, 'Rendering sound');
-  const first = makeEpisode();
+  const first = makeEpisode('sound');
   const seconds = first.seconds;
   const ac = new OfflineAudioContext(2, Math.ceil(SAMPLE_RATE * seconds), SAMPLE_RATE);
   const master = createMaster(ac);
+  const sound = makeSound(ac, master, volume, first);
   while (!first.done) {
     const time = first.frame / FPS;
-    for (const n of first.step()) playNote(ac, master, time, n, volume);
+    sound.play(time, first.step(), first);
   }
   const audioBuffer = await ac.startRendering();
 
@@ -29,7 +34,7 @@ export async function exportEpisode(makeEpisode, { volume = 0.8, onProgress, sho
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   const cache = {};
-  const ep = makeEpisode();
+  const ep = makeEpisode('video');
 
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
   const video = new CanvasSource(canvas, { codec: 'avc', bitrate: QUALITY_HIGH, keyFrameInterval: 1 });

@@ -1,5 +1,5 @@
 // Every way to paint the pond. A style only needs create(renderer), returning
-// { setSize(w, h), onEvent(e), render(state, dt), dispose() }. It reads the pond's facts and must not
+// { setSize(w, h), onEvent(e), render(state, dt), reset(), dispose() }. It reads the pond's facts and must not
 // change them. 3D styles share the stage in ../render/rig.js and supply paint; a style may also ignore
 // the stage and draw the same facts in its own way.
 import { createRig } from '../render/rig.js';

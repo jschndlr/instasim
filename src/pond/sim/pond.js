@@ -83,7 +83,8 @@ export default {
     // otherwise strobe. When time slows down again the light catches up.
     const rate = info.hoursPerSecond ?? 1 / 3600;
     let gap = state.hours - fx.lightHours;
-    if (rate > LIGHT_SPEED) fx.lightHours += LIGHT_SPEED * dt;
+    if (info.lightHours != null) fx.lightHours = info.lightHours; // a reel plans its own light
+    else if (rate > LIGHT_SPEED) fx.lightHours += LIGHT_SPEED * dt;
     else {
       if (gap > 24 || gap < 0) gap = mod(gap, 24);
       fx.lightHours = state.hours - gap + Math.min(gap, LIGHT_SPEED * dt);
@@ -143,9 +144,9 @@ export default {
   saveLayout,
   loadLayout,
 
-  feed(state, rng) {
+  feed(state, rng, spot) {
     if (state.fx.ice > 0.4) return false;
-    dropFood(state.fx.food, rng);
+    dropFood(state.fx.food, rng, spot);
     state.fx.nextFood = rng.range(70, 150);
     return true;
   },

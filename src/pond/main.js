@@ -1,4 +1,4 @@
-// The look-test page: runs the pond (back end) and shows it through the chosen style (front end).
+// The koi pond page: runs the pond (back end) and shows it through the chosen style (front end).
 import * as THREE from 'three';
 import pond, { dayOfYear } from './sim/pond.js';
 import { pondEvents } from './sim/events/index.js';
@@ -8,8 +8,13 @@ import { createRng } from '../engine/rng.js';
 import { SETTINGS } from './sim/settings.js';
 import { DECOR } from './sim/decor.js';
 import { styles } from './styles/index.js';
+import { $, press, buttons, twice, note } from './ui.js';
+import { pack, unpack } from './sim/save.js';
+import { loadNow, saveNow, setAside } from './store.js';
+import { createCheckpoints } from './checkpoints.js';
+import { createStudio } from './reel/studio.js';
+import { dayOf } from './reel/reel.js';
 
-const $ = (id) => document.getElementById(id);
 const W = 1080;
 const H = 1920;
 const SPEEDS = [
@@ -29,7 +34,7 @@ try {
   throw new Error('WebGL is not available');
 }
 
-let state, rng, startHours;
+let state, rng;
 let speed = SPEEDS[0][1];
 let style = null;
 let quality = 1;
@@ -37,9 +42,11 @@ const made = {};
 
 const KEY = 'instasim.pond.sliders';
 const settings = Object.fromEntries(SETTINGS.map((s) => [s.key, s.default]));
+function takeSettings(saved) {
+  for (const s of SETTINGS) if (Number.isFinite(saved?.[s.key])) settings[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
+}
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY)) ?? {};
-  for (const s of SETTINGS) if (Number.isFinite(saved[s.key])) settings[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
+  takeSettings(JSON.parse(localStorage.getItem(KEY)));
 } catch {}
 const keepSettings = () => {
   try {
@@ -47,26 +54,37 @@ const keepSettings = () => {
   } catch {}
 };
 
-// What was decorated, kept between visits: the stones, the decorations and the moved lily pads.
-const LAYOUT = 'instasim.pond.layout';
-let layout = null;
-try {
-  layout = JSON.parse(localStorage.getItem(LAYOUT));
-} catch {}
-function keepLayout(value = pond.saveLayout(state)) {
-  layout = value;
-  try {
-    if (value) localStorage.setItem(LAYOUT, JSON.stringify(value));
-    else localStorage.removeItem(LAYOUT);
-  } catch {}
+// ---------- the pond's life, and keeping it ----------
+function live(life) {
+  state = life;
+  rng = createRng(`pond|${state.hours}`);
+  pond.prepare(state, settings, rng);
+}
+const keepPond = () => saveNow(pack(state));
+
+// A new pond keeps the stones and decorations.
+function fresh(layout) {
+  const start = pond.create(settings, createRng('pond-1'));
+  if (layout) pond.loadLayout(start, layout);
+  live(start);
 }
 
-function restart() {
-  rng = createRng('pond-1');
-  state = pond.create(settings, rng);
-  startHours = state.hours;
-  pond.prepare(state, settings, rng);
-  if (layout) pond.loadLayout(state, layout);
+function begin() {
+  const saved = loadNow();
+  if (saved) {
+    try {
+      return live(unpack(saved));
+    } catch (e) {
+      console.error(e);
+      setAside(saved);
+      note('The saved pond could not be read, so this is a new one', 6);
+    }
+  }
+  let layout = null; // the first version of this page kept only the layout
+  try {
+    layout = JSON.parse(localStorage.getItem('instasim.pond.layout'));
+  } catch {}
+  fresh(layout);
 }
 
 function resize() {
@@ -81,31 +99,12 @@ function setStyle(id) {
   }
   style = made[id];
   press('styles', id);
-}
-
-const press = (group, id) => [...$(group).children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === String(id))));
-function buttons(group, list, onClick, toggles = true) {
-  for (const [id, label] of list) {
-    const b = document.createElement('button');
-    b.dataset.id = id;
-    b.textContent = label;
-    if (toggles) b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => onClick(id);
-    $(group).append(b);
-  }
-}
-
-let noteTimer;
-function note(text) {
-  $('note').textContent = text;
-  $('note').classList.add('on');
-  clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => $('note').classList.remove('on'), 3500);
+  studio?.redraw();
 }
 
 function onPondEvent(e) {
   style.onEvent(e);
-  if (e.type === 'placed') keepLayout();
+  if (e.type === 'placed') keepPond();
   const d = pond.describe(e, state);
   if (d?.text && (d.important || speed > 1)) note(d.text);
 }
@@ -154,7 +153,7 @@ function showDecor() {
   if (now === 'add') {
     buttons('decor', [['stone', '+ Stone'], ...Object.entries(DECOR).map(([id, d]) => [id, `+ ${d.label}`])], (kind) => {
       if (!pond.add(state, kind)) return note('The pond is full of decorations');
-      keepLayout();
+      keepPond();
       showDecor();
     }, false);
   } else if (now) {
@@ -164,7 +163,7 @@ function showDecor() {
       if (id === 'done') state.fx.selected = null;
       else {
         pond.change(state, ...edits[id]);
-        keepLayout();
+        keepPond();
       }
       showDecor();
     }, false);
@@ -236,30 +235,23 @@ $('reset').onclick = () => {
   sliders.forEach((show) => show());
   keepSettings();
 };
-let sure = null; // resetting the layout can't be undone, so it takes a second press
-const calm = () => {
-  clearTimeout(sure);
-  sure = null;
-  $('relayout').textContent = 'Reset layout';
-};
-$('relayout').onclick = () => {
-  if (!sure) {
-    $('relayout').textContent = 'Press again to reset layout';
-    sure = setTimeout(calm, 4000);
-    return;
-  }
-  calm();
-  const fresh = pond.create(settings, createRng('pond-1'));
-  pond.loadLayout(state, pond.saveLayout(fresh));
-  fresh.plants.pads.forEach((p, i) => Object.assign(state.plants.pads[i], { x: p.x, z: p.z, rot: p.rot, moved: false }));
+twice($('relayout'), 'Press again to reset layout', () => {
+  const first = pond.create(settings, createRng('pond-1'));
+  pond.loadLayout(state, pond.saveLayout(first));
+  first.plants.pads.forEach((p, i) => Object.assign(state.plants.pads[i], { x: p.x, z: p.z, rot: p.rot, moved: false }));
   state.fx.selected = null;
   showDecor();
-  keepLayout(null);
+  keepPond();
+});
+$('restart').onclick = () => {
+  if (!points.before('starting over')) return;
+  fresh(pond.saveLayout(state));
+  keepPond();
+  note('A new pond. The old one is under Checkpoints');
 };
-$('restart').onclick = restart;
 const controls = (on) => {
   $('panel').hidden = !on;
-  $('tools').hidden = !on; // the chosen tool still works, for clean recordings
+  $('tools').hidden = !on || studio.open; // the chosen tool still works, for clean recordings
   state.fx.selected = null;
   showDecor();
   $('show').hidden = on;
@@ -283,7 +275,7 @@ function showFacts() {
   const { fx } = state;
   const h = fx.light.hour;
   const clock = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  const day = Math.floor((state.hours - (startHours - (startHours % 24))) / 24) + 1;
+  const day = dayOf(state.hours);
   $('when').textContent = `Day ${day.toLocaleString('en')} · ${fx.season.name}${speed > 2.4 ? '' : ` · ${clock}`}`;
   if (document.activeElement !== $('hour') || speed > 0.01) $('hour').value = h;
   const m = state.murk;
@@ -304,10 +296,69 @@ function advance(dt) {
   pond.animate(state, dt, rng, onPondEvent, settings, { hoursPerSecond: speed, lapse: speed > 0.01 });
 }
 
-restart();
+let studio = null;
+begin();
 const wanted = new URLSearchParams(location.search).get('style');
 setStyle(styles.some((s) => s.id === wanted) ? wanted : styles[0].id);
 setSpeed(speed);
+
+const life = () => pack(state);
+function load(next) {
+  live(next);
+  style.reset();
+  shown = '';
+  showDecor();
+  showFacts();
+  keepPond();
+}
+const points = createCheckpoints({
+  life,
+  load,
+  picture() {
+    style.render(state, 1 / 60);
+    const small = Object.assign(document.createElement('canvas'), { width: 90, height: 160 });
+    small.getContext('2d').drawImage($('view'), 0, 0, 90, 160);
+    return small.toDataURL('image/jpeg', 0.75);
+  },
+  sliders: () => ({ ...settings }),
+  setSliders(values) {
+    takeSettings(values);
+    sliders.forEach((show) => show());
+    keepSettings();
+  },
+  onChange: () => studio?.refresh(),
+});
+studio = createStudio({
+  life,
+  sliders: () => ({ ...settings }),
+  look: () => style,
+  lookDef: () => styles.find((s) => made[s.id] === style),
+  canvas: $('view'),
+  before: points.before,
+  lock: load,
+});
+
+// The page has two sides: the living pond, which waits while a reel is being made, and the reel.
+function setMode(id) {
+  const reel = id === 'reel';
+  press('modes', id);
+  pond.setHand(state, null);
+  state.fx.selected = null;
+  $('pond-side').hidden = reel;
+  $('reel-side').hidden = !reel;
+  $('reel').hidden = !reel;
+  $('transport').hidden = !reel;
+  $('when').hidden = reel;
+  $('tools').hidden = reel;
+  showDecor();
+  if (studio.open !== reel) studio.show(reel);
+}
+buttons('modes', [['pond', 'Pond'], ['reel', 'Make a reel']], setMode);
+setMode('pond');
+
+setInterval(keepPond, 10000);
+addEventListener('pagehide', keepPond);
+document.addEventListener('visibilitychange', () => document.hidden && keepPond());
 
 let last = performance.now();
 let slow = 0;
@@ -319,10 +370,13 @@ function frame(now) {
   if (paused) return;
   const real = (now - last) / 1000;
   last = now;
-  const dt = Math.min(0.05, Math.max(0.001, real));
-  advance(dt);
-  showDecor();
-  style.render(state, dt);
+  if (studio.open) studio.frame(real);
+  else {
+    const dt = Math.min(0.05, Math.max(0.001, real));
+    advance(dt);
+    showDecor();
+    style.render(state, dt);
+  }
   // Drop the resolution a step on devices that can't keep up.
   if (!document.hidden && ++frames > 30 && real < 0.5) slow = slow * 0.97 + real * 0.03;
   if (frames > 150 && slow > 0.04 && quality > 0.5) {
@@ -331,7 +385,7 @@ function frame(now) {
     slow = 0;
     resize();
   }
-  if (tick++ % 12 === 0) showFacts();
+  if (tick++ % 12 === 0 && !studio.open) showFacts();
 }
 requestAnimationFrame(frame);
 

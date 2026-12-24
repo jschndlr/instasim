@@ -33,7 +33,7 @@ const BRIGHT = /* glsl */ `varying vec2 vUv; uniform sampler2D uTex; uniform flo
 const QUAD_VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 
 export function createRig(renderer, look) {
-  const rng = createRng(`paint-${look.id}`); // rain drops only, so a clip renders the same twice
+  let rng = createRng(`paint-${look.id}`); // rain drops only, so a clip renders the same twice
   const trash = [];
   const keep = (o) => (trash.push(o), o);
 
@@ -261,16 +261,19 @@ export function createRig(renderer, look) {
     u.uMoon.value.set(Math.cos(Math.PI * m.t) * 1.0, 0.35 - 0.95 * Math.sin(Math.PI * Math.min(1, m.t)), 0.17, light.night * Math.max(0, Math.min(1, m.elev * 4)) * (1 - 0.9 * rain));
     u.uMoonPhase.value = m.phase;
 
-    for (const [id, v] of koi) if (!state.koi.some((k) => k.id === id)) {
+    // `look` is part of the key: another pond (a checkpoint, a reel) can have a different koi with the same id.
+    const keyOf = (k) => `${k.id}:${k.look}`;
+    const swimming = new Set(state.koi.map(keyOf));
+    for (const k of state.koi) if (!koi.has(keyOf(k))) koi.set(keyOf(k), koiMeshes(k));
+    for (const [key, v] of koi) if (!swimming.has(key)) {
       v.meshes.forEach((x) => {
         x.removeFromParent();
         x.material.dispose();
       });
-      koi.delete(id);
+      koi.delete(key);
     }
     for (const k of state.koi) {
-      if (!koi.has(k.id)) koi.set(k.id, koiMeshes(k));
-      const { own } = koi.get(k.id);
+      const { own } = koi.get(keyOf(k));
       const pts = spinePoints(k);
       pts.forEach((p, i) => own.uSpine.value[i].set(p.x, p.z, p.a, 0));
       own.uLen.value = koiLength(k);
@@ -381,6 +384,18 @@ export function createRig(renderer, look) {
       glow[2].setSize(w >> 4, h >> 4);
       glow[3].setSize(w >> 4, h >> 4);
       u.uRes.value.set(w, h);
+    },
+    // Still water and the same rain again, so a reel looks the same every time it is played.
+    reset() {
+      queue = [];
+      waveDebt = 0;
+      rng = createRng(`paint-${look.id}`);
+      for (const t of [waveA, waveB]) {
+        renderer.setRenderTarget(t);
+        renderer.setClearColor(0x000000, 1);
+        renderer.clear();
+      }
+      renderer.setRenderTarget(null);
     },
     // Things that touched the water, straight from the pond's events.
     onEvent(e) {

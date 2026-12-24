@@ -4,12 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Koi pond look test</title>
-    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, jump to a season with falling leaves or ice and snow, touch the water, feed the koi by hand, clean the pond with a net, drag stones and lily pads around and add lanterns, bridges and other decorations, call up a frog, a turtle or rain, and adjust movement, births and weather with sliders. A calm fish pond simulation." />
+    <meta name="claude:search" content="A living koi pond seen from above, in 3D. Watch three koi of different ages swim, switch between an anime and a realistic style, run a time-lapse from an hour to a month per second, move the sun and moon, jump to a season with falling leaves or ice and snow, touch the water, feed the koi by hand, clean the pond with a net, drag stones and lily pads around and add lanterns, bridges and other decorations, call up a frog, a turtle or rain, and adjust movement, births and weather with sliders. The pond is saved as you go, with checkpoints to return to. Build a vertical reel with a time-lapse, an event, a caption and sound, then export it as an MP4 video. A calm fish pond simulation." />
     <link rel="stylesheet" href="/src/pond/pond.css" />
   </head>
   <body>
     <main id="stage">
       <canvas id="view" aria-label="A koi pond seen from above"></canvas>
+      <canvas id="reel" aria-label="The reel you are making" hidden></canvas>
+      <div id="transport" role="group" aria-label="Play the reel" hidden>
+        <progress id="played" max="1" value="0" aria-label="Played"></progress>
+        <button id="play">Play</button><button id="again">Restart</button><button id="mute">Mute</button>
+        <label><input type="checkbox" id="loop" checked /> Loop</label><span id="clock"></span>
+      </div>
       <div id="decor" role="group" aria-label="Decorate" hidden></div>
       <div id="tools" role="group" aria-label="Your hand in the pond"></div>
       <div id="when" aria-live="off"></div>
@@ -17,10 +23,31 @@
       <button id="show" hidden>Show controls</button>
     </main>
     <aside id="panel">
+      <div class="row" id="modes" role="group" aria-label="What to do"></div>
       <section>
         <h2>Style</h2>
         <div class="row" id="styles" role="group" aria-label="Style"></div>
       </section>
+      <div id="reel-side" class="side" hidden>
+        <fieldset id="reel-form">
+          <h2 id="reel-day"></h2>
+          <p id="reel-facts" class="dim"></p>
+          <div id="reel-fields"></div>
+          <div class="row"><button id="export" class="main">Export MP4</button><button id="take" title="The same reel, played out differently">New take</button><button id="lock" title="The pond carries on from where this reel ends">Lock in</button></div>
+          <p class="dim">Lock in makes the pond carry on from where this reel ends. The pond before it is kept as a checkpoint.</p>
+        </fieldset>
+        <div id="progress" hidden>
+          <p id="progress-text" role="status"></p>
+          <progress id="progress-bar" max="1" value="0" aria-label="Export"></progress>
+          <button id="cancel">Cancel</button>
+        </div>
+        <div id="done" hidden>
+          <video id="film" controls playsinline loop></video>
+          <p id="film-size" class="dim"></p>
+          <button id="save-film" class="main">Save MP4</button>
+        </div>
+      </div>
+      <div id="pond-side" class="side">
       <section>
         <h2>Time-lapse</h2>
         <div class="row" id="speeds" role="group" aria-label="Time speed"></div>
@@ -37,8 +64,17 @@
         <ul id="koi"></ul>
         <div class="row"><button id="feed">Feed the koi</button></div>
       </section>
+      <section>
+        <h2>Checkpoints</h2>
+        <form id="point-form" class="row"><input id="point-name" type="text" maxlength="60" placeholder="Name (optional)" aria-label="Checkpoint name" /><button>Save</button></form>
+        <p id="no-points" class="dim">Save the pond here to come back to it later.</p>
+        <ul id="points"></ul>
+        <div class="row"><button id="backup">Save backup file</button><button id="import">Open backup</button><input id="import-file" type="file" accept=".json,application/json" hidden /></div>
+        <p id="points-hint" class="dim">The pond is saved in this browser as you go. A backup file keeps it safe if browser data is cleared.</p>
+      </section>
       <section id="sliders"></section>
       <div class="row"><button id="hide">Hide controls</button><button id="reset">Reset sliders</button><button id="relayout">Reset layout</button><button id="restart">Start over</button></div>
+      </div>
     </aside>
     <script type="module" src="/src/pond/main.js"></script>
   </body>

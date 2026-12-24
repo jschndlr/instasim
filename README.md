@@ -157,9 +157,15 @@ A second tool for long-running daily series: open `http://localhost:5173/days.ht
 
 ## Koi pond (look test)
 
-`http://localhost:5173/pond.html`: a top-down pond in Three.js that starts with three koi of different ages. It is not
-part of the "Day 1 of…" page yet: the pond itself is not saved (slider positions and the layout are), and there is no MP4 export.
+`http://localhost:5173/pond.html`: a top-down pond in Three.js that starts with three koi of different ages. It has
+its own page rather than a place in "Day 1 of…", but its reels work the same way.
 
+- **Make a reel**: a time-lapse (days, years or until a season), a time of day to end at, then a live part with an
+  event such as feeding time or a frog. Caption, day number, names and music are optional. Play it, try a new take, and
+  Export MP4 (1080x1920, 60 fps, with sound). **Lock in** makes the pond carry on from where the reel ends.
+- **Checkpoints**: the pond is saved in the browser as you go. Save a named checkpoint and go back to it, or start a reel
+  from it. One is made for you before locking in, going back, starting over or opening a backup (the last 4 are kept).
+  A backup file holds the pond, its checkpoints and the sliders.
 - **Style**: anime or realistic, switched live on the same pond.
 - **Time-lapse**: from live up to a month per second. Koi grow, patterns fill in, lily pads spread and seasons
   change. Above about 2 hours per second the daylight moves slower than the clock, so days don't flicker.
@@ -170,7 +176,7 @@ part of the "Day 1 of…" page yet: the pond itself is not saved (slider positio
 - **Your hand**: Touch, Feed and Net buttons on the pond. A poke startles koi; a finger held still draws the curious ones.
   Feeding and patience build trust. Leaves and algae build up over time and the net clears them.
 - **Decorate**: drag stones, lily pads and decorations; add stones, lanterns, bridges, bamboo spouts and floating lamps.
-  Koi swim around solid things. The layout is remembered in the browser, apart from the pond's life.
+  Koi swim around solid things. Starting over keeps the layout.
 - **Sliders**: movement, life and seasons. They are listed in `src/pond/sim/settings.js`.
 - **Rare events**: frog, turtle and rain come by chance as time passes, or at the press of a button.
 

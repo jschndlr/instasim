@@ -230,8 +230,8 @@ export function swim(k, all, dt, rng, emit, ctx) {
 }
 
 // A handful of food, floating in one place for a while.
-export function dropFood(food, rng) {
-  const p = shorePoint(rng.angle(), rng.range(0.1, 0.6));
+export function dropFood(food, rng, spot) {
+  const p = spot ?? shorePoint(rng.angle(), rng.range(0.1, 0.6));
   const n = rng.int(9, 15);
   for (let i = 0; i < n; i++) {
     const a = rng.angle();
